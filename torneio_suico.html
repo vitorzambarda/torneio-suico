@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Torneio Suíço — Gerenciador de Torneios de Xadrez</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="%232E5E45"/><rect x="32" y="0" width="32" height="32" rx="0" fill="%23EFE9DA"/><rect x="0" y="32" width="32" height="32" fill="%23EFE9DA"/><circle cx="32" cy="22" r="9" fill="%23EFE9DA"/><path d="M26 30h12l4 18H22z" fill="%23EFE9DA"/><rect x="19" y="48" width="26" height="6" rx="2" fill="%23EFE9DA"/><circle cx="32" cy="22" r="9" fill="%232E5E45" clip-path="inset(0 0 0 50%)"/></svg>'>
+<style>
+/* ============================================================
+   TORNEIO SUÍÇO — identidade visual
+   Paleta: verde-tabuleiro profundo + papel claro + creme de casa branca
+   ============================================================ */
+:root{
+  --hover:#F6F4ED;
+  --line-soft:#ECE8DD;
+  --paper:#F1EFE8;
+  --card:#FFFFFF;
+  --ink:#212820;
+  --muted:#6E7468;
+  --line:#DFDACC;
+  --green:#2E5E45;
+  --green-d:#1F4230;
+  --green-soft:#E3EDE6;
+  --cream:#EFE8D6;
+  --amber:#A8672B;
+  --amber-soft:#F5E8D8;
+  --red:#A8402F;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(33,40,32,.06),0 6px 18px rgba(33,40,32,.07);
+  --sans:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif:Georgia,"Times New Roman",serif;
+}
+body.dark{--paper:#141914;--card:#1C231C;--ink:#E8EBE3;--muted:#9AA694;--line:#333B33;
+  --hover:#242C24;--line-soft:#2A322A;--green:#3F7F5E;--green-d:#16281D;--green-soft:#24392C;
+  --cream:#39412F;--amber:#D69A5B;--amber-soft:#3A2E1E;--red:#E07B66;
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4)}
+body.dark .pill.gold{background:#3A331B;color:#E5C766}
+body.dark .pill.silver{background:#2E3134;color:#C9CDD4}
+body.dark .pill.bronze{background:#3A2C1E;color:#E0A873}
+body.dark kbd{background:var(--hover);border-color:var(--line)}
+body.dark .sidebar{background:#0E1810}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans);color:var(--ink);background:var(--paper);
+  font-size:15px;line-height:1.45;
+}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px}
+
+/* ---------- estrutura geral: sidebar + conteúdo ---------- */
+#app{display:flex;min-height:100vh}
+.sidebar{
+  width:232px;flex-shrink:0;background:var(--green-d);color:#EDF2EC;
+  display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+}
+.brand{display:flex;align-items:center;gap:11px;padding:20px 18px 16px}
+.brand svg{width:42px;height:42px;flex-shrink:0}
+.brand .t1{font-weight:800;font-size:16.5px;letter-spacing:.2px;line-height:1.1}
+.brand .t2{font-size:11px;color:#B9CBBB;margin-top:2px}
+.nav{display:flex;flex-direction:column;padding:6px 10px;gap:2px}
+.nav button{
+  display:flex;align-items:center;gap:10px;background:none;border:0;color:#C9D6C9;
+  padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;text-align:left;
+  transition:background .12s,color .12s;
+}
+.nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav button.active{background:var(--green);color:#fff}
+.nav button:disabled{opacity:.35;cursor:default}
+.nav button:disabled:hover{background:none;color:#C9D6C9}
+.nav .ico{width:19px;text-align:center;font-size:15px}
+.side-foot{margin-top:auto}
+.side-info{padding:12px 18px;font-size:11.5px;color:#AABBA9;line-height:1.5}
+/* faixa xadrezada — assinatura visual */
+.checker{height:22px;background:
+  repeating-conic-gradient(var(--green) 0 25%, var(--cream) 0 50%) 0 0/22px 22px;}
+
+.content{flex:1;min-width:0;padding:26px 30px 60px;max-width:1220px}
+.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
+  flex-wrap:wrap;margin-bottom:20px}
+.topbar h1{font-family:var(--serif);font-weight:700;font-size:27px;letter-spacing:.2px}
+.topbar .sub{color:var(--muted);font-size:13.5px;margin-top:3px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- componentes ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:15px;font-weight:800;margin-bottom:12px;letter-spacing:.2px}
+.card .hint{color:var(--muted);font-size:12.5px}
+
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:10px;padding:9px 15px;font-size:13.5px;font-weight:700;
+  transition:transform .06s,box-shadow .12s,background .12s}
+.btn:hover{background:var(--hover)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn.primary:hover{background:var(--green-d)}
+.btn.danger{color:var(--red);border-color:#E3C4BC}
+.btn.danger:hover{background:#FBF1EE}
+.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
+.btn.big{padding:12px 20px;font-size:15px;border-radius:12px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.3px;
+  text-transform:uppercase}
+.field input,.field select,.field textarea{
+  border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--card);
+  color:var(--ink);outline:none;transition:border .12s,box-shadow .12s}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--green);box-shadow:0 0 0 3px rgba(46,94,69,.15)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.row .field{flex:1;min-width:130px}
+
+table.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);
+  text-align:left;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--line-soft);font-size:14px}
+.tbl tr:hover td{background:var(--hover)}
+.tbl tr.sel td{background:var(--green-soft)}
+.tbl .num{text-align:right}
+.tbl .ctr{text-align:center}
+.tbl tr.clickable{cursor:pointer}
+
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;
+  font-weight:700;background:var(--green-soft);color:var(--green-d)}
+.pill.gray{background:#EDEBE3;color:var(--muted)}
+.pill.amber{background:var(--amber-soft);color:var(--amber)}
+.pill.gold{background:#F3E9C8;color:#7A5E14}
+.pill.silver{background:#E9E9EC;color:#5B5F6B}
+.pill.bronze{background:#F0E2D4;color:#7A4E23}
+
+.res-pill{display:inline-flex;align-items:center;justify-content:center;min-width:74px;
+  padding:5px 10px;border-radius:9px;font-weight:800;font-size:13.5px;cursor:pointer;
+  border:1.5px solid var(--line);background:var(--card);user-select:none;
+  transition:background .1s,border .1s}
+.res-pill:hover{border-color:var(--green)}
+.res-pill.empty{color:#B4B0A4;border-style:dashed}
+.res-pill.done{background:var(--green-soft);border-color:transparent;color:var(--green-d)}
+.res-pill.wo{background:var(--amber-soft);border-color:transparent;color:var(--amber)}
+
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:99px;
+  padding:7px 15px;font-weight:800;font-size:13px;transition:all .1s}
+.chip:hover{border-color:var(--green)}
+.chip.active{background:var(--green);border-color:var(--green);color:#fff}
+.chip.pending{border-style:dashed}
+
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;box-shadow:var(--shadow)}
+.stat .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .l{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px}
+
+.empty-state{text-align:center;color:var(--muted);padding:46px 20px}
+.empty-state .big-ico{font-size:40px;margin-bottom:10px}
+.empty-state p{margin-bottom:14px}
+
+/* ---------- modais ---------- */
+.overlay{position:fixed;inset:0;background:rgba(24,30,24,.5);display:flex;
+  align-items:center;justify-content:center;z-index:50;padding:18px}
+.modal{background:var(--paper);border-radius:18px;max-width:640px;width:100%;
+  max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal-head{padding:18px 22px 0;display:flex;justify-content:space-between;align-items:center}
+.modal-head h3{font-size:18px;font-weight:800}
+.modal-body{padding:16px 22px 22px}
+.modal .x{border:0;background:none;font-size:22px;color:var(--muted);line-height:1}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 22px 20px}
+
+/* lista de desempates reordenável */
+.tb-list{display:flex;flex-direction:column;gap:7px;margin-top:6px}
+.tb-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);
+  border-radius:11px;padding:9px 12px}
+.tb-item.off{opacity:.5;background:var(--hover)}
+.tb-item .name{flex:1;font-weight:700;font-size:14px}
+.tb-item .desc{font-size:11.5px;color:var(--muted)}
+.tb-item .ordn{width:22px;height:22px;border-radius:7px;background:var(--green);color:#fff;
+  font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.tb-item.off .ordn{background:#C9C5B9}
+.tb-item .mv{border:1px solid var(--line);background:var(--card);border-radius:7px;width:26px;height:26px;
+  font-size:12px}
+.tb-item input[type=checkbox]{width:17px;height:17px;accent-color:var(--green)}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+  background:var(--ink);color:#fff;padding:11px 20px;border-radius:12px;font-size:14px;
+  font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:99;opacity:0;
+  transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+
+.searchbox{position:relative;flex:1;max-width:280px}
+.searchbox input{width:100%;border:1px solid var(--line);border-radius:99px;
+  padding:8px 14px 8px 34px;outline:none;background:var(--card);color:var(--ink)}
+.searchbox input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(46,94,69,.15)}
+.searchbox::before{content:"🔍";position:absolute;left:11px;top:8px;font-size:13px;opacity:.5}
+
+.badge-color{display:inline-block;width:13px;height:13px;border-radius:4px;border:1px solid #999;
+  vertical-align:-1px;margin-right:2px}
+.badge-color.w{background:#F5F1E4}
+.badge-color.b{background:#3A3F38}
+
+.help-block h4{margin:14px 0 4px;font-size:14.5px}
+.help-block p,.help-block li{font-size:14px;color:var(--ink);opacity:.92}
+.help-block ul{padding-left:20px}
+kbd{background:#EBE8DE;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+  padding:1px 6px;font-size:12px;font-family:inherit;font-weight:700}
+
+/* tabela cruzada */
+.cross-wrap{overflow-x:auto}
+.cross td,.cross th{white-space:nowrap}
+.cross td.cell{font-size:12.5px;text-align:center;font-weight:600}
+
+
+/* ---------- sidebar recolhível ---------- */
+.side-toggle{margin-left:auto;border:0;background:rgba(255,255,255,.12);color:#EDF2EC;
+  width:28px;height:28px;border-radius:8px;font-size:13px;flex-shrink:0}
+.side-toggle:hover{background:rgba(255,255,255,.22)}
+.sidebar.mini{width:66px}
+.sidebar.mini .brand{padding:16px 12px;justify-content:center}
+.sidebar.mini .brand .t1,.sidebar.mini .brand .t2,.sidebar.mini .brand>div{display:none}
+.sidebar.mini .nav button{justify-content:center;padding:11px 0}
+.sidebar.mini .txt{display:none}
+.sidebar.mini .side-info{display:none}
+.sidebar.mini #side-toggle{position:absolute;top:64px;left:19px}
+.sidebar{transition:width .18s ease}
+.sidebar.mini{position:sticky}
+
+/* ---------- telão (projeção) — temas claro (padrão) e escuro ---------- */
+body.telao{overflow:auto}
+body.telao.tl-light{background:#E8E8E1}
+body.telao.tl-dark{background:#0D1411}
+#telao-root{min-height:100vh;display:flex;flex-direction:column;padding:16px 18px 8px}
+.telao-grid{flex:1;display:grid;gap:14px}
+.telao-grid.n1{grid-template-columns:1fr}
+.telao-grid.n2{grid-template-columns:1fr 1fr}
+.telao-grid.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.telao-grid.n6{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr}
+.tpanel{border-radius:16px;padding:12px 16px;display:flex;flex-direction:column;overflow:hidden}
+.tpanel h2{font-family:var(--serif);font-size:clamp(16px,1.8vw,27px);margin-bottom:5px;
+  display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-bottom:5px}
+.tpanel h2 .trnd{font-family:var(--sans);font-size:clamp(11px,1.05vw,16px);font-weight:800;white-space:nowrap}
+.tpanel .tsc{flex:1;overflow:hidden}
+.tpanel table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tpanel td{padding:4px 7px;font-size:clamp(13px,1.45vw,22px);font-weight:650}
+.tpanel td.ctr{text-align:center}
+.tpanel td.num{text-align:right}
+.tpanel .tpts{font-weight:800;font-size:.82em;margin-left:3px}
+.tpanel .rp{display:inline-block;min-width:62px;text-align:center;font-weight:900;
+  padding:2px 10px;border-radius:8px;font-size:clamp(12px,1.25vw,19px)}
+/* tema claro: máximo contraste, pensado para projetor em ambiente iluminado */
+.tl-light .tpanel{background:#FFFFFF;border:2px solid #232824;color:#111614}
+.tl-light .tpanel h2{color:#111614;border-bottom:3px solid #2E5E45}
+.tl-light .tpanel h2 .trnd{color:#245038}
+.tl-light .tpanel td{border-bottom:1px solid #D8D8D0;color:#111614}
+.tl-light .tpanel td.dim{color:#4A524B}
+.tl-light .tpanel .tpts{color:#245038}
+.tl-light .tpanel .rp{background:#1F4230;color:#FFFFFF}
+.tl-light .tpanel .rp.pend{background:#FFFFFF;border:2px dashed #7A837B;color:#565E57}
+/* tema escuro: para ambientes sem luz */
+.tl-dark .tpanel{background:#152019;border:2px solid #35553F;color:#F3F5EF}
+.tl-dark .tpanel h2{color:#FFFFFF;border-bottom:3px solid #5FA37B}
+.tl-dark .tpanel h2 .trnd{color:#9FD4AF}
+.tl-dark .tpanel td{border-bottom:1px solid #2A3A2F;color:#F3F5EF}
+.tl-dark .tpanel td.dim{color:#AEC1B2}
+.tl-dark .tpanel .tpts{color:#9FD4AF}
+.tl-dark .tpanel .rp{background:#3E8563;color:#FFFFFF}
+.tl-dark .tpanel .rp.pend{background:transparent;border:2px dashed #5C7A64;color:#9DB5A2}
+.telao-foot{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding-top:8px}
+body.telao.tl-light .telao-foot{color:#565E57}
+body.telao.tl-dark .telao-foot{color:#8FAF97}
+.proj-preview{display:grid;gap:10px;grid-template-columns:1fr 1fr;border-radius:14px;padding:10px}
+.proj-preview.tl-light{background:#E8E8E1}
+.proj-preview.tl-dark{background:#0D1411}
+.proj-preview .tpanel{min-height:180px}
+@media print{ #telao-root{display:none} }
+
+/* ---------- impressão ---------- */
+#print-area{display:none}
+@media print{
+  #app,.toast,.overlay{display:none !important}
+  #print-area{display:block;font-family:var(--sans);color:#000}
+  #print-area h1{font-family:var(--serif);text-align:center;font-size:21px;margin-bottom:2px}
+  #print-area .psub{text-align:center;font-size:13px;margin-bottom:2px}
+  #print-area .pinfo{text-align:center;font-size:10px;color:#444;margin-bottom:8px;
+    border-bottom:1.5px solid #000;padding-bottom:6px}
+  #print-area table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  #print-area th{font-size:10px;text-transform:uppercase;letter-spacing:.4px;text-align:left;
+    border-bottom:1.5px solid #000;padding:4px 6px}
+  #print-area td{font-size:12px;padding:4.5px 6px;border-bottom:.5px solid #bbb}
+  #print-area .num{text-align:right}
+  #print-area .ctr{text-align:center}
+  #print-area .pfoot{font-size:9px;color:#555;margin-top:10px}
+  #print-area .sign{margin-top:34px;display:flex;justify-content:space-around;font-size:11px}
+  #print-area .sign div{border-top:1px solid #000;padding-top:4px;width:220px;text-align:center}
+  @page{margin:14mm}
+}
+
+@media (max-width:840px){
+  #app{flex-direction:column}
+  .sidebar{width:100%;height:auto;position:static}
+  .nav{flex-direction:row;overflow-x:auto;padding-bottom:10px}
+  .nav button{white-space:nowrap}
+  .side-info{display:none}
+  .content{padding:16px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#2E5E45"/>
+        <path d="M32 0h18a14 14 0 0 1 14 14v18H32z" fill="#EFE8D6"/>
+        <path d="M0 32h32v32H14A14 14 0 0 1 0 50z" fill="#EFE8D6"/>
+        <g>
+          <clipPath id="cpL"><path d="M0 0h32v32H0zM32 32h32v32H32z"/></clipPath>
+          <clipPath id="cpR"><path d="M32 0h32v32H32zM0 32h32v32H0z"/></clipPath>
+          <g clip-path="url(#cpL)">
+            <circle cx="32" cy="21" r="9.5" fill="#EFE8D6"/>
+            <path d="M25.5 29.5h13L43 49H21z" fill="#EFE8D6"/>
+            <rect x="17.5" y="49" width="29" height="6.5" rx="2.5" fill="#EFE8D6"/>
+          </g>
+          <g clip-path="url(#cpR)">
+            <circle cx="32" cy="21" r="9.5" fill="#2E5E45"/>
+            <path d="M25.5 29.5h13L43 49H21z" fill="#2E5E45"/>
+            <rect x="17.5" y="49" width="29" height="6.5" rx="2.5" fill="#2E5E45"/>
+          </g>
+        </g>
+      </svg>
+      <div><div class="t1">Torneio Suíço</div><div class="t2">Gerenciador de xadrez</div></div>
+      <button class="side-toggle" id="side-toggle" title="Recolher / expandir menu">◀</button>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="home" title="Início"><span class="ico">🏠</span><span class="txt">Início</span></button>
+      <button data-view="players" title="Jogadores"><span class="ico">👥</span><span class="txt">Jogadores</span></button>
+      <button data-view="rounds" title="Rodadas"><span class="ico">♟</span><span class="txt">Rodadas</span></button>
+      <button data-view="standings" title="Classificação"><span class="ico">🏆</span><span class="txt">Classificação</span></button>
+      <button data-view="cross" title="Tabela cruzada"><span class="ico">▦</span><span class="txt">Tabela cruzada</span></button>
+      <button data-view="schools" title="Escolas"><span class="ico">🏫</span><span class="txt">Escolas</span></button>
+      <button data-view="proj" title="Telão"><span class="ico">📽</span><span class="txt">Telão</span></button>
+      <button data-view="help" title="Ajuda"><span class="ico">?</span><span class="txt">Ajuda</span></button>
+    </nav>
+    <div class="side-foot">
+      <div style="padding:6px 12px"><button class="side-toggle" id="theme-toggle"
+        style="width:100%;height:33px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px">
+        <span class="ico">🌙</span><span class="txt">Modo escuro</span></button></div>
+      <div class="side-info" id="side-info"></div>
+      <div class="checker"></div>
+    </div>
+  </aside>
+  <main class="content" id="content"></main>
+</div>
+<div id="modal-root"></div>
+<div id="print-area"></div>
+<div class="toast" id="toast"></div>
+
+
+<script>
+/* ===LOGIC-START=== núcleo puro (sem DOM) — testável isoladamente */
+"use strict";
+
+const RESULT_POINTS = {"1-0":[1,0],"0-1":[0,1],"=":[.5,.5],"+/-":[1,0],"-/+":[0,1]};
+const FORFEITS = new Set(["+/-","-/+"]);
+const RESULT_LABEL = {"1-0":"1–0","0-1":"0–1","=":"½–½","+/-":"+/– W.O.","-/+":"–/+ W.O.","BYE":"BYE","HBYE":"BYE ½","ABS":"ausente"};
+const RESULT_CYCLE = [null,"1-0","=","0-1","+/-","-/+"];
+
+const TIEBREAKS = {
+  bh1 :{name:"Buchholz Cut 1",     abbr:"BhC1", desc:"Buchholz descartando o pior adversário"},
+  bh  :{name:"Buchholz",           abbr:"Bh",   desc:"Soma dos pontos de todos os adversários"},
+  sb  :{name:"Sonneborn-Berger",   abbr:"SB",   desc:"Pontos dos adversários vencidos + ½ dos empatados"},
+  de  :{name:"Confronto direto",   abbr:"Dir",  desc:"Resultado entre os empatados (se todos jogaram entre si)"},
+  wins:{name:"Número de vitórias", abbr:"Vit",  desc:"Total de vitórias (inclui W.O., exclui bye)"},
+  prog:{name:"Progressivo",        abbr:"Prog", desc:"Soma da pontuação acumulada rodada a rodada"},
+  aro :{name:"Rating médio dos adversários", abbr:"ARO", desc:"Média de rating dos adversários enfrentados"},
+};
+const DEFAULT_TB = ["bh1","bh","sb","de","wins","prog"];
+
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function norm(s){ return (s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
+
+function newTournament(o){
+  o = o || {};
+  return {
+    id: uid(), name: o.name || "Torneio de Xadrez", city: o.city || "",
+    numRounds: o.numRounds || 5, tiebreaks: o.tiebreaks || DEFAULT_TB.slice(),
+    players: [], rounds: [], nextId: 1, createdAt: new Date().toISOString(),
+  };
+}
+
+function playerById(t,id){ return t.players.find(p=>p.id===id) || null; }
+function activePlayers(t){ return t.players.filter(p=>p.active!==false); }
+
+function scoresBefore(t, r){
+  const sc = {}; t.players.forEach(p=>sc[p.id]=0);
+  for (let i=0;i<r && i<t.rounds.length;i++){
+    for (const g of t.rounds[i]) addPoints(sc,g);
+  }
+  return sc;
+}
+function scoresTotal(t){ return scoresBefore(t, t.rounds.length); }
+function addPoints(sc,g){
+  const res = g.result;
+  if (res==="BYE"){ if (g.white in sc) sc[g.white]+=1; return; }
+  if (res==="HBYE"){ if (g.white in sc) sc[g.white]+=0.5; return; }
+  if (res==="ABS") return;
+  const rp = RESULT_POINTS[res]; if (!rp) return;
+  if (g.white in sc) sc[g.white]+=rp[0];
+  if (g.black!=null && g.black in sc) sc[g.black]+=rp[1];
+}
+function pairKey(a,b){ return a<b ? a+"_"+b : b+"_"+a; }
+function playedPairs(t){
+  const s = new Set();
+  for (const rnd of t.rounds) for (const g of rnd)
+    if (g.black!=null) s.add(pairKey(g.white,g.black));
+  return s;
+}
+function byeIds(t){
+  const s = new Set();
+  for (const rnd of t.rounds) for (const g of rnd)
+    if (g.result==="BYE" || g.result==="HBYE") s.add(g.white);
+  return s;
+}
+function colorHist(t,pid){
+  const h = [];
+  for (const rnd of t.rounds) for (const g of rnd){
+    if (g.result==="BYE" || FORFEITS.has(g.result)) continue;
+    if (g.white===pid) h.push("W");
+    else if (g.black===pid) h.push("B");
+  }
+  return h;
+}
+/* preferência de cor conforme FIDE: absoluta se |dif|>=2 ou duas seguidas */
+function colorPref(hist){
+  const w = hist.filter(c=>c==="W").length, b = hist.length - w;
+  const d = w - b;
+  let must = null;
+  if (d >= 2) must = "B";
+  else if (d <= -2) must = "W";
+  else if (hist.length>=2 && hist[hist.length-1]===hist[hist.length-2])
+    must = hist[hist.length-1]==="W" ? "B" : "W";
+  let desire = b - w; // >0 quer brancas
+  if (hist.length) desire += hist[hist.length-1]==="B" ? .5 : -.5;
+  return {must, desire};
+}
+
+/* pareia um grupo (nº par). strict=true respeita compatibilidade de cores */
+function tryPairPool(pool, forbidden, prefs, strict, maxNodes){
+  const n = pool.length;
+  if (n % 2) return null;
+  if (!n) return [];
+  const used = new Array(n).fill(false);
+  const out = [];
+  let nodes = 0;
+  const limit = maxNodes || 40000;
+  function compatible(a,b){
+    if (!strict) return true;
+    const pa = prefs[a.id], pb = prefs[b.id];
+    return !(pa.must && pb.must && pa.must===pb.must);
+  }
+  function bt(start){
+    if (++nodes > limit) throw "limit";
+    let i = start;
+    while (i<n && used[i]) i++;
+    if (i>=n) return true;
+    used[i] = true;
+    const half = n>>1;
+    const cands = [];
+    for (let j=i+1;j<n;j++) if (!used[j]) cands.push(j);
+    cands.sort((a,b)=>Math.abs(a-(i+half))-Math.abs(b-(i+half)));
+    for (const j of cands){
+      if (forbidden.has(pairKey(pool[i].id,pool[j].id))) continue;
+      if (!compatible(pool[i],pool[j])) continue;
+      used[j] = true; out.push([pool[i],pool[j]]);
+      if (bt(i+1)) return true;
+      used[j] = false; out.pop();
+    }
+    used[i] = false;
+    return false;
+  }
+  try { return bt(0) ? out.slice() : null; }
+  catch(e){ return null; }
+}
+
+function pairField(order, forbidden, prefs){
+  // grupos de pontuação
+  const groups = [];
+  for (const p of order){
+    if (groups.length && Math.abs(groups[groups.length-1].s - p._score) < 1e-9)
+      groups[groups.length-1].g.push(p);
+    else groups.push({s:p._score, g:[p]});
+  }
+  const pairs = [];
+  let carry = [];
+  for (const {g} of groups){
+    let pool = carry.concat(g);
+    carry = [];
+    if (pool.length % 2) carry.push(pool.pop()); // flutua o mais fraco
+    let res = tryPairPool(pool, forbidden, prefs, true)
+           || tryPairPool(pool, forbidden, prefs, false);
+    while (res===null && pool.length>=2){
+      carry.unshift(pool.pop());
+      if (pool.length % 2 && pool.length) carry.unshift(pool.pop());
+      res = tryPairPool(pool, forbidden, prefs, true)
+         || tryPairPool(pool, forbidden, prefs, false);
+    }
+    if (res) pairs.push(...res); else carry = pool.concat(carry);
+  }
+  if (carry.length){
+    let res = tryPairPool(carry, forbidden, prefs, false, 500000);
+    if (res===null && pairs.length){
+      for (let k=0;k<Math.min(4,pairs.length) && res===null;k++){
+        const [a,b] = pairs.pop();
+        carry = [a,b].concat(carry);
+        res = tryPairPool(carry, forbidden, prefs, false, 500000);
+      }
+    }
+    if (res===null) res = tryPairPool(carry, new Set(), prefs, false, 500000);
+    if (res===null){ res=[]; for (let i=0;i+1<carry.length;i+=2) res.push([carry[i],carry[i+1]]); }
+    pairs.push(...res);
+  }
+  return pairs;
+}
+
+function assignColors(a, b, prefs, rndIndex){
+  const pa = prefs[a.id], pb = prefs[b.id];
+  if (pa.must==="W" && pb.must!=="W") return [a,b];
+  if (pb.must==="W" && pa.must!=="W") return [b,a];
+  if (pa.must==="B" && pb.must!=="B") return [b,a];
+  if (pb.must==="B" && pa.must!=="B") return [a,b];
+  if (pa.desire > pb.desire) return [a,b];
+  if (pb.desire > pa.desire) return [b,a];
+  return rndIndex % 2 === 0 ? [a,b] : [b,a]; // maior seed alterna
+}
+
+function generatePairings(t){
+  const players = activePlayers(t);
+  if (players.length < 2) throw new Error("São necessários pelo menos 2 jogadores ativos.");
+  const ri = t.rounds.length;
+  const sc = scoresBefore(t, ri);
+  players.forEach(p=>p._score = sc[p.id]||0);
+  const order = players.slice().sort((a,b)=>
+    (b._score-a._score) || ((b.rating||0)-(a.rating||0)) || norm(a.name).localeCompare(norm(b.name)));
+
+  const roundNo = ri + 1;
+  const absent = order.filter(p=>(p.absences||[]).some(a=>a.r===roundNo));
+  const order2 = order.filter(p=>!absent.includes(p));
+
+  let byeP = null;
+  if (order2.length % 2){
+    const had = byeIds(t);
+    for (let i=order2.length-1;i>=0;i--)
+      if (!had.has(order2[i].id)){ byeP = order2[i]; break; }
+    if (!byeP) byeP = order2[order2.length-1];
+  }
+  const field = byeP ? order2.filter(p=>p!==byeP) : order2;
+
+  const forbidden = playedPairs(t);
+  const prefs = {};
+  players.forEach(p=>prefs[p.id]=colorPref(colorHist(t,p.id)));
+
+  const pairs = pairField(field, forbidden, prefs);
+  const games = pairs.map(([a,b])=>{
+    const [w,bl] = assignColors(a,b,prefs,ri);
+    return {white:w.id, black:bl.id, result:null};
+  });
+  if (byeP) games.push({white:byeP.id, black:null, result:"BYE"});
+  for (const p of absent){
+    const a = (p.absences||[]).find(x=>x.r===roundNo);
+    games.push({white:p.id, black:null, result: a && a.type==="half" ? "HBYE" : "ABS"});
+  }
+  players.forEach(p=>delete p._score);
+  return games;
+}
+
+/* ---------- classificação e desempates (definições FIDE) ---------- */
+function virtualOpp(scoreBefore, pts, roundNo, totalRounds){
+  return scoreBefore + (1 - pts) + 0.5 * (totalRounds - roundNo);
+}
+
+function computeStandings(t){
+  const totalRounds = Math.max(t.numRounds||0, t.rounds.length);
+  const final = scoresTotal(t);
+  const hist = {}; t.players.forEach(p=>hist[p.id]=[]);
+  const running = {}; t.players.forEach(p=>running[p.id]=0);
+  const prog = {}; t.players.forEach(p=>prog[p.id]=0);
+
+  t.rounds.forEach((rnd, i)=>{
+    const rn = i+1, gain = {};
+    for (const g of rnd){
+      if (g.result==="BYE"){
+        if (g.white in hist){
+          hist[g.white].push({rn, opp:null, pts:1, played:false, sbef:running[g.white]});
+          gain[g.white]=(gain[g.white]||0)+1;
+        }
+      } else if (g.result==="HBYE" || g.result==="ABS"){
+        const pv = g.result==="HBYE" ? 0.5 : 0;
+        if (g.white in hist){
+          hist[g.white].push({rn, opp:null, pts:pv, played:false, sbef:running[g.white]});
+          gain[g.white]=(gain[g.white]||0)+pv;
+        }
+      } else if (RESULT_POINTS[g.result]){
+        const [pw,pb] = RESULT_POINTS[g.result];
+        const played = !FORFEITS.has(g.result);
+        if (g.white in hist){
+          hist[g.white].push({rn, opp:g.black, pts:pw, played, sbef:running[g.white]});
+          gain[g.white]=(gain[g.white]||0)+pw;
+        }
+        if (g.black!=null && g.black in hist){
+          hist[g.black].push({rn, opp:g.white, pts:pb, played, sbef:running[g.black]});
+          gain[g.black]=(gain[g.black]||0)+pb;
+        }
+      }
+    }
+    for (const id in running){ running[id]+=gain[id]||0; prog[id]+=running[id]; }
+  });
+
+  const rows = t.players.map(p=>{
+    const oppVals = []; let sb=0, wins=0, rsum=0, rcnt=0;
+    for (const h of hist[p.id]){
+      const ov = (h.played && h.opp!=null) ? (final[h.opp]||0)
+               : virtualOpp(h.sbef, h.pts, h.rn, totalRounds);
+      oppVals.push(ov); sb += ov*h.pts;
+      if (h.pts===1 && h.opp!=null) wins++;
+      if (h.played && h.opp!=null){
+        const o = playerById(t,h.opp); rsum += (o && o.rating)||0; rcnt++;
+      }
+    }
+    const bh = oppVals.reduce((a,b)=>a+b,0);
+    const bh1 = oppVals.length ? bh - Math.min(...oppVals) : 0;
+    return {id:p.id, player:p, pts:final[p.id]||0,
+      bh:+bh.toFixed(2), bh1:+bh1.toFixed(2), sb:+sb.toFixed(2),
+      wins, prog:+(prog[p.id]||0).toFixed(2),
+      aro: rcnt ? Math.round(rsum/rcnt) : 0, de:0, games:hist[p.id].length};
+  });
+
+  // confronto direto: grupo empatado em pontos, todos contra todos
+  const byPts = {};
+  rows.forEach(r=>{ (byPts[r.pts] = byPts[r.pts]||[]).push(r); });
+  const pares = playedPairs(t), resMap = {};
+  for (const rnd of t.rounds) for (const g of rnd)
+    if (g.black!=null && RESULT_POINTS[g.result])
+      resMap[g.white+"|"+g.black] = RESULT_POINTS[g.result];
+  for (const k in byPts){
+    const grp = byPts[k];
+    if (grp.length<2) continue;
+    const ids = grp.map(r=>r.id);
+    let all = true;
+    for (let i=0;i<ids.length && all;i++)
+      for (let j=i+1;j<ids.length;j++)
+        if (!pares.has(pairKey(ids[i],ids[j]))){ all=false; break; }
+    if (!all) continue;
+    for (const r of grp){
+      let de=0;
+      for (const o of ids){
+        if (o===r.id) continue;
+        if (resMap[r.id+"|"+o]) de += resMap[r.id+"|"+o][0];
+        else if (resMap[o+"|"+r.id]) de += resMap[o+"|"+r.id][1];
+      }
+      r.de = de;
+    }
+  }
+
+  const ordem = (t.tiebreaks||DEFAULT_TB).filter(c=>TIEBREAKS[c]);
+  rows.sort((a,b)=>{
+    if (a.pts!==b.pts) return b.pts-a.pts;
+    for (const c of ordem) if (a[c]!==b[c]) return b[c]-a[c];
+    if ((a.player.rating||0)!==(b.player.rating||0))
+      return (b.player.rating||0)-(a.player.rating||0);
+    return norm(a.player.name).localeCompare(norm(b.player.name));
+  });
+  rows.forEach((r,i)=>r.pos=i+1);
+  return rows;
+}
+
+function startRanks(t){
+  const sorted = t.players.slice().sort((a,b)=>
+    ((b.rating||0)-(a.rating||0)) || norm(a.name).localeCompare(norm(b.name)));
+  const m = {}; sorted.forEach((p,i)=>m[p.id]=i+1);
+  return m;
+}
+
+function fmtPts(v){
+  if (Math.abs(v-Math.round(v))<1e-9) return String(Math.round(v));
+  return (Math.floor(v)===0 ? "" : String(Math.floor(v))) + "½";
+}
+function fmtTb(v){
+  if (typeof v!=="number") return String(v);
+  if (Math.abs(v-Math.round(v))<1e-9) return String(Math.round(v));
+  return v.toFixed(2).replace(/0+$/,"").replace(/\.$/,"").replace(".",",");
+}
+function roundComplete(t,ri){
+  if (ri>=t.rounds.length) return false;
+  return t.rounds[ri].every(g=>g.result);
+}
+/* ===LOGIC-END=== */
+</script>
+<script>
+/* ============================ APLICAÇÃO / UI ============================ */
+const STORE_KEY = "torneio_suico_v1";
+let storageOk = true;
+function loadDb(){
+  try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : null; }
+  catch(e){ storageOk = false; return null; }
+}
+function saveDb(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+  catch(e){ storageOk = false; }
+}
+let db = loadDb() || { tournaments: [], activeId: null };
+let view = "home", curRound = -1, selGame = -1, editPair = false, swapSel = null, search = "";
+
+function T(){ return db.tournaments.find(t=>t.id===db.activeId) || null; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,
+  c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove("show"), 2600);
+}
+function mut(){ saveDb(); render(); maybeAutoBackup(); }
+
+/* ------------------------------ navegação ------------------------------ */
+document.getElementById("nav").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-view]");
+  if (!b || b.disabled) return;
+  view = b.dataset.view; selGame = -1; editPair = false; swapSel = null;
+  render();
+});
+
+function render(){
+  document.querySelectorAll("#nav button").forEach(b=>{
+    b.classList.toggle("active", b.dataset.view===view);
+    const v = b.dataset.view;
+    b.disabled = ["schools","proj"].includes(v) ? db.tournaments.length===0
+      : (!T() && !["home","help"].includes(v));
+  });
+  const t = T();
+  document.getElementById("side-info").innerHTML =
+    (t ? `<b>${esc(t.name)}</b><br>${t.players.length} jogadores · ${t.rounds.length}/${t.numRounds} rodadas<br><br>` : "") +
+    (storageOk ? "Salvamento automático ativo." :
+      "⚠ Este navegador bloqueou o salvamento automático — use Exportar para não perder dados.");
+  const c = document.getElementById("content");
+  if (view==="home") c.innerHTML = vHome();
+  else if (view==="players") c.innerHTML = vPlayers();
+  else if (view==="rounds") c.innerHTML = vRounds();
+  else if (view==="standings") c.innerHTML = vStandings();
+  else if (view==="cross") c.innerHTML = vCross();
+  else if (view==="schools") c.innerHTML = vSchools();
+  else if (view==="proj") c.innerHTML = vProj();
+  else c.innerHTML = vHelp();
+}
+
+/* ------------------------------ INÍCIO ------------------------------ */
+function vHome(){
+  const list = db.tournaments.map(t=>{
+    const done = t.rounds.filter((_,i)=>roundComplete(t,i)).length;
+    return `<tr class="clickable" onclick="openT('${t.id}')">
+      <td><b>${esc(t.name)}</b><div class="hint">${esc(t.city||"")}</div></td>
+      <td class="ctr">${t.players.length}</td>
+      <td class="ctr">${t.rounds.length} de ${t.numRounds}
+        ${t.rounds.length>=t.numRounds && done===t.numRounds ? '<span class="pill">encerrado</span>' :
+          t.rounds.length ? '<span class="pill amber">em andamento</span>' : '<span class="pill gray">novo</span>'}</td>
+      <td class="ctr">${new Date(t.createdAt).toLocaleDateString("pt-BR")}</td>
+      <td class="ctr" onclick="event.stopPropagation()">
+        <button class="btn sm" onclick="dupT('${t.id}')">Duplicar</button>
+        <button class="btn sm" onclick="exportT('${t.id}')">Exportar</button>
+        <button class="btn sm danger" onclick="delT('${t.id}')">Excluir</button>
+      </td></tr>`;
+  }).join("");
+  return `
+  <div class="topbar">
+    <div><h1>Meus torneios</h1>
+      <div class="sub">Crie, dirija e imprima torneios no sistema suíço — tudo offline.</div></div>
+    <div class="top-actions">
+      <button class="btn" onclick="importT()">Importar arquivo…</button>
+      <button class="btn primary big" onclick="wizard()">＋ Novo torneio</button>
+    </div>
+  </div>
+  ${db.tournaments.length ? `<div class="card"><table class="tbl">
+    <tr><th>Torneio</th><th class="ctr">Jogadores</th><th class="ctr">Rodadas</th>
+    <th class="ctr">Criado em</th><th class="ctr">Ações</th></tr>${list}</table>
+    <div class="hint" style="margin-top:10px">Clique num torneio para abri-lo. Exporte um arquivo .json para backup ou para levar a outro computador.</div></div>`
+  : `<div class="card"><div class="empty-state"><div class="big-ico">♟</div>
+      <p><b>Nenhum torneio ainda.</b><br>Clique em “Novo torneio” para começar em menos de um minuto.</p>
+      <button class="btn primary big" onclick="wizard()">＋ Criar meu primeiro torneio</button>
+    </div></div>`}`;
+}
+function openT(id){ db.activeId = id; view = "players"; curRound = -1; mut(); }
+function delT(id){
+  const t = db.tournaments.find(x=>x.id===id);
+  if (!confirm(`Excluir o torneio “${t.name}” definitivamente?`)) return;
+  db.tournaments = db.tournaments.filter(x=>x.id!==id);
+  if (db.activeId===id) db.activeId = null;
+  mut();
+}
+function exportT(id){
+  const t = db.tournaments.find(x=>x.id===id);
+  downloadText(slug(t.name)+".json", JSON.stringify(t,null,1), "application/json");
+  toast("Arquivo exportado — guarde como backup.");
+}
+function importT(){
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".json,application/json";
+  inp.onchange = ()=>{
+    const f = inp.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = ()=>{
+      try{
+        const t = JSON.parse(r.result);
+        if (!t.players || !t.rounds) throw 0;
+        t.id = uid();
+        db.tournaments.push(t); db.activeId = t.id; view = "players";
+        mut(); toast("Torneio importado com sucesso.");
+      } catch(e){ toast("Arquivo inválido."); }
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+
+/* --------------------- assistente de novo torneio --------------------- */
+function wizard(){
+  const tbState = DEFAULT_TB.map(c=>({c, on:true})).concat([{c:"aro", on:false}]);
+  openModal(`
+    <div class="modal-head"><h3>Novo torneio</h3>
+      <button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">
+      <div class="row">
+        <div class="field" style="flex:2"><label>Nome do torneio</label>
+          <input id="wz-name" placeholder="Ex.: 1º Aberto da Cidade" autofocus></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field" style="flex:2"><label>Local / cidade</label>
+          <input id="wz-city" placeholder="opcional"></div>
+        <div class="field" style="max-width:130px"><label>Nº de rodadas</label>
+          <input id="wz-rounds" type="number" min="1" max="30" value="5"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field" style="max-width:150px"><label>Categoria — sexo</label>
+          <select id="wz-sexo"><option value="">Livre</option>
+          <option value="F">Feminino</option><option value="M">Masculino</option></select></div>
+        <div class="field" style="max-width:125px"><label>Nascidos de</label>
+          <input id="wz-amin" type="number" placeholder="ex.: 2012"></div>
+        <div class="field" style="max-width:125px"><label>até</label>
+          <input id="wz-amax" type="number" placeholder="ex.: 2015"></div>
+        <span class="hint" style="flex:1;align-self:center">Opcional — o sistema só avisa
+          inscrições fora da faixa; não bloqueia.</span>
+      </div>
+      <div style="margin-top:18px">
+        <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px">
+          Critérios de desempate (marque e ordene — aplicados de cima para baixo, depois dos pontos)</label>
+        <div class="tb-list" id="wz-tb"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="wzCreate()">Criar torneio</button>
+    </div>`);
+  window._tbState = tbState;
+  drawTbList("wz-tb");
+}
+function drawTbList(elId){
+  const el = document.getElementById(elId);
+  let n = 0;
+  el.innerHTML = window._tbState.map((it,i)=>{
+    const tb = TIEBREAKS[it.c];
+    if (it.on) n++;
+    return `<div class="tb-item ${it.on?"":"off"}">
+      <input type="checkbox" ${it.on?"checked":""} onchange="tbToggle(${i},'${elId}')">
+      <span class="ordn">${it.on?n:"–"}</span>
+      <span class="name">${tb.name}<div class="desc">${tb.desc}</div></span>
+      <button class="mv" onclick="tbMove(${i},-1,'${elId}')">▲</button>
+      <button class="mv" onclick="tbMove(${i},1,'${elId}')">▼</button>
+    </div>`;
+  }).join("");
+}
+function tbToggle(i, elId){ window._tbState[i].on = !window._tbState[i].on; drawTbList(elId); }
+function tbMove(i, d, elId){
+  const a = window._tbState, j = i+d;
+  if (j<0 || j>=a.length) return;
+  [a[i],a[j]] = [a[j],a[i]]; drawTbList(elId);
+}
+function wzCreate(){
+  const name = document.getElementById("wz-name").value.trim();
+  const t = newTournament({
+    name: name || "Torneio de Xadrez",
+    city: document.getElementById("wz-city").value.trim(),
+    numRounds: Math.max(1, parseInt(document.getElementById("wz-rounds").value)||5),
+    tiebreaks: window._tbState.filter(x=>x.on).map(x=>x.c),
+  });
+  t.cat = {
+    sexo: document.getElementById("wz-sexo").value || null,
+    anoMin: parseInt(document.getElementById("wz-amin").value) || null,
+    anoMax: parseInt(document.getElementById("wz-amax").value) || null,
+  };
+  db.tournaments.push(t); db.activeId = t.id;
+  closeModal(); view = "players"; mut();
+  toast("Torneio criado! Agora cadastre os jogadores.");
+}
+function tbEditExisting(){
+  const t = T();
+  const cur = t.tiebreaks || DEFAULT_TB;
+  window._tbState = cur.map(c=>({c, on:true}))
+    .concat(Object.keys(TIEBREAKS).filter(c=>!cur.includes(c)).map(c=>({c, on:false})));
+  openModal(`
+    <div class="modal-head"><h3>Critérios de desempate</h3>
+      <button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body"><div class="tb-list" id="ed-tb"></div></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="tbApply()">Aplicar</button>
+    </div>`);
+  drawTbList("ed-tb");
+}
+function tbApply(){
+  T().tiebreaks = window._tbState.filter(x=>x.on).map(x=>x.c);
+  closeModal(); mut(); toast("Ordem de desempates atualizada.");
+}
+</script>
+<script>
+/* ------------------------------ JOGADORES ------------------------------ */
+function vPlayers(){
+  const t = T();
+  const started = t.rounds.length > 0;
+  const sc = scoresTotal(t);
+  const sr = startRanks(t);
+  const filtered = t.players
+    .filter(p=>!search || norm(p.name).includes(norm(search)) || norm(p.club||"").includes(norm(search)))
+    .sort((a,b)=>sr[a.id]-sr[b.id]);
+  const nWarn = t.players.filter(p=>p.active!==false && catWarn(t,p)).length;
+  const rows = filtered.map(p=>`
+    <tr class="clickable" onclick="playerCard(${p.id})">
+      <td class="ctr">${sr[p.id]}</td>
+      <td>${catWarn(t,p)?`<span class="pill amber" title="${esc(catWarn(t,p))}">⚠</span> `:""}<b>${esc(p.name)}</b></td>
+      <td class="ctr">${p.rating||"–"}</td>
+      <td>${esc(p.club||"")}</td>
+      <td class="ctr">${started?fmtPts(sc[p.id]||0):"–"}</td>
+      <td class="ctr">${p.active!==false?'<span class="pill">ativo</span>':'<span class="pill gray">fora</span>'}</td>
+    </tr>`).join("");
+  return `
+  <div class="topbar">
+    <div><h1>${esc(t.name)}</h1>
+      <div class="sub">${esc(t.city||"")}${t.city?" · ":""}${t.numRounds} rodadas · sistema suíço</div></div>
+    <div class="top-actions">
+      <button class="btn" onclick="renameT()">Editar dados</button>
+      <button class="btn" onclick="exportT('${t.id}')">Exportar backup</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Adicionar jogador</h2>
+    <div class="row">
+      <div class="field" style="flex:2"><label>Nome</label>
+        <input id="p-name" placeholder="Nome completo" onkeydown="if(event.key==='Enter')addP()"></div>
+      <div class="field" style="max-width:110px"><label>Rating</label>
+        <input id="p-rtg" type="number" placeholder="0" onkeydown="if(event.key==='Enter')addP()"></div>
+      <div class="field"><label>Escola / clube</label>
+        <input id="p-club" placeholder="opcional" onkeydown="if(event.key==='Enter')addP()"></div>
+      <div class="field" style="max-width:105px"><label>Nasc.</label>
+        <input id="p-nasc" type="number" placeholder="ano" onkeydown="if(event.key==='Enter')addP()"></div>
+      <div class="field" style="max-width:120px"><label>Sexo</label>
+        <select id="p-sexo"><option value="">—</option>
+        <option value="F">Fem.</option><option value="M">Masc.</option></select></div>
+      <button class="btn primary" onclick="addP()">Adicionar</button>
+      <button class="btn" onclick="bulkModal()">Colar lista…</button>
+    </div>
+    ${started?'<div class="hint" style="margin-top:8px">O torneio já começou — novos jogadores entram no emparceiramento da próxima rodada.</div>':""}
+  </div>
+  ${nWarn?`<div class="card" style="background:var(--amber-soft);border-color:#E5CBA8">
+    <b>⚠ ${nWarn} jogador(es) possivelmente fora da categoria.</b>
+    Passe o mouse no ⚠ ou abra a ficha para conferir nascimento e sexo.</div>`:""}
+  <div class="card">
+    <div class="row" style="align-items:center;margin-bottom:10px">
+      <h2 style="margin:0">Lista de jogadores</h2>
+      <div class="searchbox" style="margin-left:auto">
+        <input placeholder="Buscar…" value="${esc(search)}" oninput="search=this.value;render();
+          this.focus();this.setSelectionRange(this.value.length,this.value.length)"></div>
+      <span class="pill gray">${t.players.length} inscritos · ${activePlayers(t).length} ativos</span>
+    </div>
+    ${t.players.length ? `<table class="tbl">
+      <tr><th class="ctr">Nº</th><th>Nome</th><th class="ctr">Rating</th><th>Escola / clube</th>
+      <th class="ctr">Pts</th><th class="ctr">Situação</th></tr>${rows}</table>
+      <div class="hint" style="margin-top:8px">Clique num jogador para ver a ficha completa, editar ou retirar do torneio.</div>`
+    : `<div class="empty-state"><div class="big-ico">👥</div>
+       <p>Nenhum jogador ainda. Adicione acima ou cole uma lista inteira de uma vez.</p></div>`}
+  </div>`;
+}
+function renameT(){
+  const t = T();
+  openModal(`
+    <div class="modal-head"><h3>Dados do torneio</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">
+      <div class="field"><label>Nome</label><input id="rn-name" value="${esc(t.name)}"></div>
+      <div class="row" style="margin-top:10px">
+        <div class="field"><label>Local</label><input id="rn-city" value="${esc(t.city||"")}"></div>
+        <div class="field" style="max-width:130px"><label>Nº de rodadas</label>
+          <input id="rn-rounds" type="number" min="${Math.max(1,t.rounds.length)}" value="${t.numRounds}"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field" style="max-width:150px"><label>Categoria — sexo</label>
+          <select id="rn-sexo"><option value="">Livre</option>
+          <option value="F" ${t.cat&&t.cat.sexo==="F"?"selected":""}>Feminino</option>
+          <option value="M" ${t.cat&&t.cat.sexo==="M"?"selected":""}>Masculino</option></select></div>
+        <div class="field" style="max-width:125px"><label>Nascidos de</label>
+          <input id="rn-amin" type="number" value="${t.cat&&t.cat.anoMin||""}"></div>
+        <div class="field" style="max-width:125px"><label>até</label>
+          <input id="rn-amax" type="number" value="${t.cat&&t.cat.anoMax||""}"></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;font-weight:600;cursor:pointer">
+        <input type="checkbox" id="rn-ab" ${t.autoBackup!==false?"checked":""}
+          style="width:16px;height:16px;accent-color:var(--green)">
+        Backup automático: baixar o arquivo .json ao fechar cada rodada
+      </label>
+    </div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="rnApply()">Salvar</button></div>`);
+}
+function rnApply(){
+  const t = T();
+  t.name = document.getElementById("rn-name").value.trim() || t.name;
+  t.city = document.getElementById("rn-city").value.trim();
+  t.numRounds = Math.max(t.rounds.length||1, parseInt(document.getElementById("rn-rounds").value)||t.numRounds);
+  t.cat = {
+    sexo: document.getElementById("rn-sexo").value || null,
+    anoMin: parseInt(document.getElementById("rn-amin").value) || null,
+    anoMax: parseInt(document.getElementById("rn-amax").value) || null,
+  };
+  t.autoBackup = document.getElementById("rn-ab").checked;
+  closeModal(); mut();
+}
+function addP(){
+  const t = T();
+  const name = document.getElementById("p-name").value.trim();
+  if (!name){ toast("Digite o nome do jogador."); return; }
+  t.players.push({id:t.nextId++, name, rating:parseInt(document.getElementById("p-rtg").value)||0,
+    club:document.getElementById("p-club").value.trim(),
+    nasc:parseInt(document.getElementById("p-nasc").value)||null,
+    sexo:document.getElementById("p-sexo").value, active:true});
+  mut();
+  document.getElementById("p-name").focus();
+}
+function bulkModal(){
+  openModal(`
+    <div class="modal-head"><h3>Colar lista de jogadores</h3>
+      <button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">
+      <p class="hint" style="margin-bottom:8px">Um jogador por linha. Formatos aceitos:<br>
+      <b>Nome</b> · <b>Nome;Rating</b> · <b>Nome;Rating;Escola</b> ·
+      <b>Nome;Rating;Escola;Nascimento;Sexo</b><br>
+      Ex.: <i>Maria Souza;1450;EMEF Menino Deus;2013;F</i><br>
+      Também funciona colando direto do Excel (colunas separadas por TAB).</p>
+      <textarea id="bulk-txt" rows="12" style="width:100%;border:1px solid var(--line);
+        border-radius:9px;padding:10px;font-family:Consolas,monospace;font-size:13px;background:var(--card);color:var(--ink)"></textarea>
+    </div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="bulkImport()">Importar</button></div>`);
+  setTimeout(()=>{const el=document.getElementById("bulk-txt"); if(el) el.focus();}, 50);
+}
+function bulkImport(){
+  const t = T();
+  let n = 0;
+  for (let ln of document.getElementById("bulk-txt").value.split("\n")){
+    ln = ln.trim(); if (!ln) continue;
+    const parts = ln.split(ln.includes("\t") ? "\t" : ";").map(x=>x.trim());
+    if (!parts[0]) continue;
+    const sx = (parts[4]||"").trim().toUpperCase();
+    t.players.push({id:t.nextId++, name:parts[0], rating:parseInt(parts[1])||0,
+      club:parts[2]||"", nasc:parseInt(parts[3])||null,
+      sexo: sx.startsWith("F")?"F":sx.startsWith("M")?"M":"", active:true});
+    n++;
+  }
+  closeModal(); mut(); toast(n+" jogadores importados.");
+}
+function playerCard(pid){
+  const t = T(), p = playerById(t,pid);
+  const sc = scoresTotal(t), sr = startRanks(t);
+  const hist = [];
+  t.rounds.forEach((rnd,ri)=>{
+    for (const g of rnd){
+      if (g.result==="BYE" && g.white===pid){ hist.push({r:ri+1, txt:"— BYE —", res:"1 ponto", cls:""}); }
+      else if (g.result==="HBYE" && g.white===pid){ hist.push({r:ri+1, txt:"— BYE solicitado —", res:"½ ponto", cls:""}); }
+      else if (g.result==="ABS" && g.white===pid){ hist.push({r:ri+1, txt:"— ausente —", res:"0 ponto", cls:""}); }
+      else if (g.white===pid || g.black===pid){
+        const isW = g.white===pid, oppId = isW?g.black:g.white;
+        const o = playerById(t,oppId);
+        const rp = RESULT_POINTS[g.result];
+        const my = g.result ? fmtPts(rp ? rp[isW?0:1] : 0) : "…";
+        hist.push({r:ri+1,
+          txt:`<span class="badge-color ${isW?"w":"b"}"></span> ${isW?"Brancas":"Pretas"} vs <b>${esc(o?o.name:"?")}</b>`,
+          res: g.result ? `${RESULT_LABEL[g.result]} <span class="pill gray">${my} pt</span>` : "pendente", cls:""});
+      }
+    }
+  });
+  const ch = colorHist(t,pid);
+  const w = ch.filter(c=>c==="W").length;
+  const jogos = hist.filter(h=>!h.txt.includes("BYE")).length;
+  openModal(`
+    <div class="modal-head"><h3>${esc(p.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">
+      <div class="row" style="margin-bottom:12px">
+        <span class="pill gray">Nº inicial ${sr[pid]}</span>
+        <span class="pill gray">Rating ${p.rating||"–"}</span>
+        ${p.club?`<span class="pill gray">${esc(p.club)}</span>`:""}
+        <span class="pill">${fmtPts(sc[pid]||0)} ponto(s)</span>
+        <span class="pill gray">${w}× brancas · ${ch.length-w}× pretas</span>
+        ${p.nasc?`<span class="pill gray">nasc. ${p.nasc}</span>`:""}
+        ${p.sexo?`<span class="pill gray">${p.sexo==="F"?"feminino":"masculino"}</span>`:""}
+        ${p.active===false?'<span class="pill amber">fora do torneio</span>':""}
+        ${catWarn(t,p)?`<span class="pill amber" title="${esc(catWarn(t,p))}">⚠ conferir categoria</span>`:""}
+      </div>
+      ${hist.length?`<table class="tbl"><tr><th class="ctr">Rod.</th><th>Partida</th><th>Resultado</th></tr>
+        ${hist.map(h=>`<tr><td class="ctr">${h.r}</td><td>${h.txt}</td><td>${h.res}</td></tr>`).join("")}</table>`
+      :'<p class="hint">Ainda sem partidas.</p>'}
+      <div class="row" style="margin-top:14px">
+        <div class="field" style="flex:2"><label>Nome</label><input id="pc-name" value="${esc(p.name)}"></div>
+        <div class="field" style="max-width:100px"><label>Rating</label>
+          <input id="pc-rtg" type="number" value="${p.rating||0}"></div>
+        <div class="field"><label>Escola / clube</label><input id="pc-club" value="${esc(p.club||"")}"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field" style="max-width:130px"><label>Ano de nasc.</label>
+          <input id="pc-nasc" type="number" value="${p.nasc||""}" placeholder="ex.: 2013"></div>
+        <div class="field" style="max-width:140px"><label>Sexo</label>
+          <select id="pc-sexo">
+            <option value="" ${!p.sexo?"selected":""}>—</option>
+            <option value="F" ${p.sexo==="F"?"selected":""}>Feminino</option>
+            <option value="M" ${p.sexo==="M"?"selected":""}>Masculino</option>
+          </select></div>
+        ${catWarn(t,p)?`<span class="hint" style="color:var(--amber);align-self:center">⚠ ${esc(catWarn(t,p))}</span>`:""}
+      </div>
+      ${absSection(t,p)}
+    </div>
+    <div class="modal-foot" style="justify-content:space-between">
+      <div>
+        <button class="btn" onclick="toggleP(${pid})">${p.active!==false?"Retirar do torneio":"Reativar"}</button>
+        ${jogos===0 && !hist.length?`<button class="btn danger" onclick="delP(${pid})">Excluir</button>`:""}
+      </div>
+      <div><button class="btn" onclick="closeModal()">Fechar</button>
+        <button class="btn primary" onclick="savePC(${pid})">Salvar alterações</button></div>
+    </div>`);
+}
+function savePC(pid){
+  const p = playerById(T(),pid);
+  p.name = document.getElementById("pc-name").value.trim() || p.name;
+  p.rating = parseInt(document.getElementById("pc-rtg").value)||0;
+  p.club = document.getElementById("pc-club").value.trim();
+  p.nasc = parseInt(document.getElementById("pc-nasc").value)||null;
+  p.sexo = document.getElementById("pc-sexo").value;
+  closeModal(); mut();
+}
+function toggleP(pid){
+  const p = playerById(T(),pid);
+  p.active = p.active===false;
+  closeModal(); mut();
+  toast(p.active ? p.name+" reativado." : p.name+" retirado — não será mais emparceirado.");
+}
+function delP(pid){
+  const t = T(), p = playerById(t,pid);
+  if (!confirm(`Excluir ${p.name}?`)) return;
+  t.players = t.players.filter(x=>x.id!==pid);
+  closeModal(); mut();
+}
+
+/* ------------------------------ RODADAS ------------------------------ */
+function vRounds(){
+  const t = T();
+  if (curRound<0 || curRound>=t.rounds.length) curRound = t.rounds.length-1;
+  const canGen = t.rounds.length===0 || roundComplete(t, t.rounds.length-1);
+  const chips = t.rounds.map((_,i)=>
+    `<button class="chip ${i===curRound?"active":""} ${roundComplete(t,i)?"":"pending"}"
+      onclick="curRound=${i};selGame=-1;render()">Rodada ${i+1}</button>`).join("");
+  const genBtn = t.rounds.length < t.numRounds
+    ? `<button class="chip" style="border-style:dashed" onclick="genRound()"
+        title="${canGen?"":"Complete os resultados da rodada atual"}">＋ Gerar rodada ${t.rounds.length+1}</button>`
+    : "";
+  let body;
+  if (curRound<0){
+    body = `<div class="card"><div class="empty-state"><div class="big-ico">♟</div>
+      <p><b>Nenhuma rodada gerada.</b><br>
+      ${activePlayers(t).length>=2
+        ? "Clique em “Gerar rodada 1” — o emparceiramento suíço é montado automaticamente."
+        : "Cadastre pelo menos 2 jogadores na aba Jogadores."}</p>
+      ${activePlayers(t).length>=2 && !t.checkinDone?'<button class="btn big" onclick="checkinModal()">📋 Fazer check-in dos presentes</button> ':""}
+      ${activePlayers(t).length>=2?'<button class="btn primary big" onclick="genRound()">Gerar rodada 1</button>':""}
+      ${t.checkinDone?'<div style="margin-top:10px"><span class="pill">✔ Check-in feito — '+activePlayers(t).length+' confirmados</span></div>':""}
+    </div></div>`;
+  } else {
+    const rnd = t.rounds[curRound];
+    const sc = scoresBefore(t, curRound);
+    let mesa = 0, pend = 0;
+    const rows = rnd.map((g,gi)=>{
+      const wP = playerById(t,g.white);
+      if (g.black==null){
+        const lbl = g.result==="BYE" ? ["BYE · 1 ponto","wo"]
+                  : g.result==="HBYE" ? ["BYE ½ · avisou ausência","wo"]
+                  : ["ausente nesta rodada · 0","empty"];
+        return `<tr><td class="ctr">–</td>
+          <td colspan="2"><b>${esc(wP.name)}</b> <span class="pill gray">${fmtPts(sc[g.white]||0)}</span></td>
+          <td class="ctr"><span class="res-pill ${lbl[1]}" style="cursor:default">${lbl[0]}</span></td><td></td></tr>`;
+      }
+      mesa++;
+      const bP = playerById(t,g.black);
+      if (!g.result) pend++;
+      const cls = g.result ? (FORFEITS.has(g.result)?"wo":"done") : "empty";
+      const pw = pName(wP, sc, editPair, curRound, gi, "w");
+      const pb = pName(bP, sc, editPair, curRound, gi, "b");
+      return `<tr class="${selGame===gi?"sel":""}" onclick="selGame=${gi};render()">
+        <td class="ctr">${mesa}</td>
+        <td>${pw}</td>
+        <td class="ctr" onclick="event.stopPropagation();cycleRes(${gi})">
+          <span class="res-pill ${cls}" title="Clique para alternar o resultado">
+            ${g.result?RESULT_LABEL[g.result]:"lançar"}</span></td>
+        <td>${pb}</td>
+        <td class="ctr">${g.result?`<button class="btn sm" onclick="event.stopPropagation();setRes(${gi},null)">×</button>`:""}</td>
+      </tr>`;
+    }).join("");
+    body = `<div class="card">
+      <table class="tbl"><tr><th class="ctr">Mesa</th><th>Brancas</th>
+        <th class="ctr">Resultado</th><th>Pretas</th><th></th></tr>${rows}</table>
+      <div class="row" style="margin-top:12px;align-items:center">
+        <span class="hint">${pend===0?"✔ Todos os resultados lançados.":pend+" resultado(s) pendente(s)."}
+          &nbsp; Clique no resultado para alternar, ou selecione a mesa e use os botões / teclas
+          <kbd>1</kbd> <kbd>5</kbd> <kbd>0</kbd>.</span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        ${[["1-0","1–0"],["=","½–½"],["0-1","0–1"],["+/-","W.O. brancas"],["-/+","W.O. pretas"]]
+          .map(([c,l])=>`<button class="btn sm" onclick="setSel('${c}')">${l}</button>`).join("")}
+        <button class="btn sm" onclick="setSel(null)">Limpar</button>
+      </div>
+    </div>`;
+  }
+  return `
+  <div class="topbar">
+    <div><h1>Rodadas</h1><div class="sub">${esc(t.name)}</div></div>
+    <div class="top-actions">
+      ${curRound>=0?`<button class="btn ${editPair?"primary":""}" onclick="togglePairEdit()">
+        ${editPair?"Concluir edição":"Editar emparceiramento"}</button>`:""}
+      ${curRound>=0?`<button class="btn" onclick="printPairings(${curRound})">🖨 Imprimir / PDF</button>`:""}
+      ${t.rounds.length?`<button class="btn danger" onclick="dropRound()">Apagar última rodada</button>`:""}
+    </div>
+  </div>
+  <div class="chips" style="margin-bottom:14px">${chips}${genBtn}</div>
+  ${editPair?`<div class="card" style="background:var(--amber-soft);border-color:#E5CBA8">
+    <b>Modo de edição do emparceiramento.</b> Clique num jogador e depois em outro para trocá-los de lugar
+    (os resultados das mesas alteradas são apagados). Use com cuidado — só para correções do árbitro.</div>`:""}
+  ${body}`;
+}
+function pName(p, sc, edit, ri, gi, side){
+  const base = `<b>${esc(p.name)}</b> <span class="pill gray">${fmtPts(sc[p.id]||0)}</span>`;
+  if (!edit) return base;
+  const isSel = swapSel && swapSel.gi===gi && swapSel.side===side;
+  return `<span onclick="event.stopPropagation();swapClick(${gi},'${side}')"
+    style="cursor:pointer;padding:3px 7px;border-radius:8px;
+    ${isSel?"background:var(--amber);color:#fff":"outline:1.5px dashed var(--amber)"}">${base}</span>`;
+}
+function togglePairEdit(){ editPair = !editPair; swapSel = null; render(); }
+function swapClick(gi, side){
+  const t = T(), rnd = t.rounds[curRound];
+  if (!swapSel){ swapSel = {gi, side}; render(); return; }
+  if (swapSel.gi===gi && swapSel.side===side){ swapSel = null; render(); return; }
+  const g1 = rnd[swapSel.gi], g2 = rnd[gi];
+  const k1 = swapSel.side==="w"?"white":"black", k2 = side==="w"?"white":"black";
+  if (g1[k1]==null || g2[k2]==null){ toast("Não é possível trocar com o bye."); swapSel=null; render(); return; }
+  [g1[k1], g2[k2]] = [g2[k2], g1[k1]];
+  if (g1.white===g1.black || g2.white===g2.black){
+    [g1[k1], g2[k2]] = [g2[k2], g1[k1]];
+    toast("Troca inválida: o jogador enfrentaria a si mesmo."); swapSel=null; render(); return;
+  }
+  if (g1!==g2){ g1.result = null; g2.result = null; }
+  const seen = playedPairsExcept(t, curRound);
+  const warn = [g1,g2].some(g=>g.black!=null && seen.has(pairKey(g.white,g.black)));
+  swapSel = null; mut();
+  toast(warn ? "⚠ Troca feita — atenção: criou um confronto repetido!" : "Troca realizada.");
+}
+function playedPairsExcept(t, skip){
+  const s = new Set();
+  t.rounds.forEach((rnd,i)=>{ if (i!==skip) for (const g of rnd)
+    if (g.black!=null) s.add(pairKey(g.white,g.black)); });
+  return s;
+}
+function genRound(){
+  const t = T();
+  if (t.rounds.length && !roundComplete(t, t.rounds.length-1)){
+    toast("Lance todos os resultados da rodada atual antes de gerar a próxima."); return;
+  }
+  try {
+    const games = generatePairings(t);
+    t.rounds.push(games);
+    curRound = t.rounds.length-1; selGame = -1; editPair = false;
+    mut();
+    toast(`Rodada ${t.rounds.length} gerada com ${games.filter(g=>g.black!=null).length} mesas.`);
+  } catch(e){ toast(e.message||String(e)); }
+}
+function dropRound(){
+  const t = T();
+  if (!confirm(`Apagar a rodada ${t.rounds.length} e todos os seus resultados?`)) return;
+  t.rounds.pop(); curRound = t.rounds.length-1; mut();
+}
+function setRes(gi, code){
+  const g = T().rounds[curRound][gi];
+  if (g.black==null) return;
+  g.result = code; selGame = gi; mut();
+}
+function setSel(code){
+  if (selGame<0){ toast("Selecione uma mesa primeiro (clique na linha)."); return; }
+  const t = T(), rnd = t.rounds[curRound];
+  setRes(selGame, code);
+  // avança para a próxima mesa sem resultado
+  for (let i=selGame+1;i<rnd.length;i++)
+    if (rnd[i].black!=null && !rnd[i].result){ selGame = i; render(); break; }
+}
+function cycleRes(gi){
+  const g = T().rounds[curRound][gi];
+  if (g.black==null) return;
+  const i = RESULT_CYCLE.indexOf(g.result);
+  g.result = RESULT_CYCLE[(i+1)%RESULT_CYCLE.length];
+  selGame = gi; mut();
+}
+document.addEventListener("keydown", e=>{
+  if (view!=="rounds" || selGame<0 || curRound<0) return;
+  if (["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) return;
+  const map = {"1":"1-0","0":"0-1","5":"="};
+  if (map[e.key]) setSel(map[e.key]);
+  else if (e.key==="Delete" || e.key==="Backspace") setSel(null);
+});
+</script>
+<script>
+/* ====================== SIDEBAR RECOLHÍVEL ====================== */
+function initSidebar(){
+  const side = document.querySelector(".sidebar");
+  const btn = document.getElementById("side-toggle");
+  let mini = false;
+  try { mini = localStorage.getItem("ts_sidebar")==="mini"; } catch(e){}
+  const apply = ()=>{
+    side.classList.toggle("mini", mini);
+    btn.textContent = mini ? "▶" : "◀";
+    btn.title = mini ? "Expandir menu" : "Recolher menu";
+  };
+  btn.onclick = ()=>{
+    mini = !mini;
+    try { localStorage.setItem("ts_sidebar", mini?"mini":"full"); } catch(e){}
+    apply();
+  };
+  apply();
+
+  const tbtn = document.getElementById("theme-toggle");
+  let dark = false;
+  try { dark = localStorage.getItem("ts_theme")==="dark"; } catch(e){}
+  const applyTheme = ()=>{
+    document.body.classList.toggle("dark", dark);
+    tbtn.innerHTML = dark
+      ? '<span class="ico">☀</span><span class="txt">Modo claro</span>'
+      : '<span class="ico">🌙</span><span class="txt">Modo escuro</span>';
+  };
+  tbtn.onclick = ()=>{
+    dark = !dark;
+    try { localStorage.setItem("ts_theme", dark?"dark":"light"); } catch(e){}
+    applyTheme();
+  };
+  applyTheme();
+}
+
+/* ====================== ESCOLAS (pontuação coletiva) ====================== */
+function schoolName(p){ return (p.club||"").trim() || "(sem escola)"; }
+function schoolCfg(){
+  if (!db.schoolCfg) db.schoolCfg = { topN: 4, ids: null };
+  if (!db.schoolCfg.ids) db.schoolCfg.ids = db.activeId ? [db.activeId] : [];
+  db.schoolCfg.ids = db.schoolCfg.ids.filter(id=>db.tournaments.some(t=>t.id===id));
+  return db.schoolCfg;
+}
+function schoolTable(ids, topN){
+  const ts = ids.map(id=>db.tournaments.find(t=>t.id===id)).filter(Boolean);
+  const schools = {}; // nome -> {perT: {tid: pts}, total, alunos, contados}
+  for (const t of ts){
+    const rows = computeStandings(t);
+    const byS = {};
+    for (const r of rows) (byS[schoolName(r.player)] = byS[schoolName(r.player)]||[]).push(r);
+    for (const s in byS){
+      const lst = byS[s].sort((a,b)=>b.pts-a.pts);
+      const counted = topN>0 ? lst.slice(0, topN) : lst;
+      const pts = counted.reduce((a,r)=>a+r.pts, 0);
+      const e = schools[s] = schools[s] || {perT:{}, total:0, alunos:0, contados:0};
+      e.perT[t.id] = pts; e.total += pts;
+      e.alunos += lst.length; e.contados += counted.length;
+    }
+  }
+  const arr = Object.entries(schools).map(([name,e])=>({name, ...e}));
+  arr.sort((a,b)=> b.total-a.total || b.contados-a.contados || norm(a.name).localeCompare(norm(b.name)));
+  return {arr, ts};
+}
+function vSchools(){
+  const cfg = schoolCfg();
+  const {arr, ts} = schoolTable(cfg.ids, cfg.topN);
+  const medal = i => i===0?'<span class="pill gold">🥇</span>'
+    : i===1?'<span class="pill silver">🥈</span>'
+    : i===2?'<span class="pill bronze">🥉</span>' : (i+1)+"º";
+  const checks = db.tournaments.map(t=>`
+    <label style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;
+      background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer">
+      <input type="checkbox" style="width:16px;height:16px;accent-color:var(--green)"
+        ${cfg.ids.includes(t.id)?"checked":""} onchange="schoolTog('${t.id}')">
+      ${esc(t.name)} <span class="pill gray">${t.players.length}</span>
+    </label>`).join("");
+  const body = arr.map((s,i)=>`<tr>
+    <td class="ctr">${medal(i)}</td>
+    <td><b>${esc(s.name)}</b></td>
+    <td class="ctr">${s.alunos}</td>
+    <td class="ctr">${s.contados}</td>
+    ${ts.length>1 ? ts.map(t=>`<td class="ctr">${s.perT[t.id]!=null?fmtPts(s.perT[t.id]):"–"}</td>`).join("") : ""}
+    <td class="ctr"><b style="font-size:16px">${fmtPts(s.total)}</b></td>
+  </tr>`).join("");
+  return `
+  <div class="topbar">
+    <div><h1>Pontuação por escola</h1>
+      <div class="sub">Soma dos pontos dos alunos de cada escola — ideal para a premiação coletiva.</div></div>
+    <div class="top-actions">
+      <button class="btn" onclick="exportSchoolsCSV()">⬇ CSV (Excel)</button>
+      <button class="btn" onclick="printSchools()">🖨 Imprimir / PDF</button></div>
+  </div>
+  <div class="card">
+    <h2>Categorias incluídas na soma</h2>
+    <div class="row" style="align-items:center">${checks}</div>
+    <div class="row" style="margin-top:12px;align-items:center">
+      <div class="field" style="max-width:260px"><label>Contar quantos alunos por escola?</label>
+        <select onchange="schoolTopN(this.value)">
+          ${[0,3,4,5,6,8].map(n=>`<option value="${n}" ${cfg.topN===n?"selected":""}>
+            ${n===0?"Todos os alunos":"Os "+n+" melhores de cada categoria"}</option>`).join("")}
+        </select></div>
+      <span class="hint" style="flex:1">Contar só os melhores evita que escolas com muitos inscritos
+        vençam apenas pelo número de alunos — critério comum em jogos escolares.</span>
+    </div>
+  </div>
+  <div class="card">
+    ${arr.length ? `<table class="tbl">
+      <tr><th class="ctr">Pos</th><th>Escola</th><th class="ctr">Alunos</th><th class="ctr">Contados</th>
+      ${ts.length>1 ? ts.map(t=>`<th class="ctr" title="${esc(t.name)}">${esc(t.name.length>14?t.name.slice(0,13)+"…":t.name)}</th>`).join("") : ""}
+      <th class="ctr">Total</th></tr>${body}</table>
+      <div class="hint" style="margin-top:10px">Preencha o campo “Escola / clube” dos jogadores para
+      que eles entrem na soma da sua escola.</div>`
+    : '<div class="empty-state"><p>Selecione ao menos uma categoria acima.</p></div>'}
+  </div>`;
+}
+function schoolTog(id){
+  const cfg = schoolCfg();
+  cfg.ids = cfg.ids.includes(id) ? cfg.ids.filter(x=>x!==id) : cfg.ids.concat([id]);
+  mut();
+}
+function schoolTopN(v){ schoolCfg().topN = parseInt(v)||0; mut(); }
+function printSchools(){
+  const cfg = schoolCfg();
+  const {arr, ts} = schoolTable(cfg.ids, cfg.topN);
+  const fake = {name:"Pontuação por escola", city:"", numRounds:"—"};
+  doPrint(`<h1>Pontuação por escola</h1>
+    <div class="psub">${ts.map(t=>esc(t.name)).join(" · ")}</div>
+    <div class="pinfo">${cfg.topN>0?"Somando os "+cfg.topN+" melhores alunos de cada escola por categoria":"Somando todos os alunos"}
+     &nbsp;|&nbsp; ${new Date().toLocaleDateString("pt-BR")}</div>
+    <table><tr><th class="ctr">Pos</th><th>Escola</th><th class="num">Alunos</th>
+    ${ts.length>1?ts.map(t=>`<th class="num">${esc(t.name)}</th>`).join(""):""}
+    <th class="num">Total</th></tr>
+    ${arr.map((s,i)=>`<tr><td class="ctr">${i+1}</td><td>${esc(s.name)}</td>
+      <td class="num">${s.alunos}</td>
+      ${ts.length>1?ts.map(t=>`<td class="num">${s.perT[t.id]!=null?fmtPts(s.perT[t.id]):"–"}</td>`).join(""):""}
+      <td class="num"><b>${fmtPts(s.total)}</b></td></tr>`).join("")}</table>
+    <div class="sign"><div>Árbitro</div><div>Organização</div></div>`);
+}
+
+/* ====================== TELÃO (projeção simultânea) ====================== */
+function projCfg(){
+  if (!db.projection) db.projection = { ids: [], content: "pair" };
+  if (!db.projection.theme) db.projection.theme = "claro";
+  db.projection.ids = db.projection.ids.filter(id=>db.tournaments.some(t=>t.id===id));
+  return db.projection;
+}
+function vProj(){
+  const cfg = projCfg();
+  const checks = db.tournaments.map(t=>`
+    <label style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;
+      background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer">
+      <input type="checkbox" style="width:16px;height:16px;accent-color:var(--green)"
+        ${cfg.ids.includes(t.id)?"checked":""} onchange="projTog('${t.id}')">
+      ${esc(t.name)}
+    </label>`).join("");
+  return `
+  <div class="topbar">
+    <div><h1>Telão</h1>
+      <div class="sub">Projete várias categorias ao mesmo tempo — os resultados atualizam ao vivo
+      enquanto você os lança nesta janela.</div></div>
+    <div class="top-actions">
+      <button class="btn primary big" onclick="openTelao()" ${cfg.ids.length?"":"disabled"}>
+        📽 Abrir telão em nova janela</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Categorias no telão (2 a 4 ficam ótimas; até 6 cabem)</h2>
+    <div class="row" style="align-items:center">${checks||'<span class="hint">Crie torneios primeiro.</span>'}</div>
+    <div class="row" style="margin-top:12px">
+      <div class="field" style="max-width:300px"><label>Conteúdo exibido</label>
+        <select onchange="projContent(this.value)">
+          <option value="pair" ${cfg.content==="pair"?"selected":""}>Emparceiramento e resultados da rodada</option>
+          <option value="stand" ${cfg.content==="stand"?"selected":""}>Classificação</option>
+          <option value="cycle" ${cfg.content==="cycle"?"selected":""}>Alternar automaticamente (a cada 12 s)</option>
+        </select></div>
+      <div class="field" style="max-width:250px"><label>Tema do telão</label>
+        <select onchange="projTheme(this.value)">
+          <option value="claro" ${cfg.theme!=="escuro"?"selected":""}>Claro — alto contraste (recomendado p/ projetor)</option>
+          <option value="escuro" ${cfg.theme==="escuro"?"selected":""}>Escuro — para ambiente sem luz</option>
+        </select></div>
+      <span class="hint" style="flex:1">Dica: abra o telão, arraste a janela para o projetor e aperte
+      <kbd>F11</kbd> para tela cheia. Deixe esta janela no notebook para operar — cada resultado
+      lançado aparece lá em 1–2 segundos.</span>
+    </div>
+  </div>
+  ${cfg.ids.length?`<div class="card"><h2>Prévia</h2>
+    <div class="proj-preview ${cfg.theme==="escuro"?"tl-dark":"tl-light"}">${telaoPanels(cfg.ids, cfg.content==="stand"?"stand":"pair")}</div></div>`:""}`;
+}
+function projTog(id){
+  const cfg = projCfg();
+  cfg.ids = cfg.ids.includes(id) ? cfg.ids.filter(x=>x!==id) : cfg.ids.concat([id]);
+  mut();
+}
+function projContent(v){ projCfg().content = v; mut(); }
+function projTheme(v){ projCfg().theme = v; mut(); }
+function openTelao(){
+  saveDb();
+  window.open(location.href.split("#")[0] + "#telao", "_blank");
+}
+function telaoPanels(ids, mode){
+  return ids.map(id=>{
+    const t = db.tournaments.find(x=>x.id===id);
+    if (!t) return "";
+    const ri = t.rounds.length - 1;
+    let inner, sub;
+    if (mode==="stand" || ri < 0){
+      const rows = computeStandings(t).slice(0, 14);
+      sub = ri<0 ? "aguardando 1ª rodada" : "Classificação · rodada "+(ri+1);
+      inner = rows.length ? `<table>${rows.map(r=>`<tr>
+        <td class="ctr dim" style="width:34px">${r.pos}º</td>
+        <td>${esc(r.player.name)}</td>
+        <td class="dim">${esc(schoolName(r.player)==="(sem escola)"?"":schoolName(r.player))}</td>
+        <td class="num" style="width:52px"><b>${fmtPts(r.pts)}</b></td></tr>`).join("")}</table>`
+        : '<div class="dim" style="padding:14px">Sem jogadores.</div>';
+    } else {
+      const rnd = t.rounds[ri], sc = scoresBefore(t, ri);
+      sub = "Rodada " + (ri+1) + (roundComplete(t,ri) ? " · encerrada" : "");
+      let mesa = 0;
+      inner = `<table>${rnd.map(g=>{
+        const w = playerById(t,g.white);
+        if (g.black==null){
+          const bl = g.result==="BYE"?"BYE":g.result==="HBYE"?"BYE ½":"AUS";
+          return `<tr><td class="ctr dim" style="width:34px">–</td>
+            <td>${esc(w.name)}</td><td class="ctr" style="width:92px"><span class="rp">${bl}</span></td><td></td></tr>`;
+        }
+        mesa++;
+        const b = playerById(t,g.black);
+        return `<tr><td class="ctr dim" style="width:34px">${mesa}</td>
+          <td>${esc(w.name)} <span class="tpts">(${fmtPts(sc[g.white]||0)})</span></td>
+          <td class="ctr" style="width:92px"><span class="rp ${g.result?"":"pend"}">
+            ${g.result?RESULT_LABEL[g.result]:"· · ·"}</span></td>
+          <td>${esc(b.name)} <span class="tpts">(${fmtPts(sc[g.black]||0)})</span></td></tr>`;
+      }).join("")}</table>`;
+    }
+    return `<div class="tpanel"><h2>${esc(t.name)}<span class="trnd">${sub}</span></h2>
+      <div class="tsc">${inner}</div></div>`;
+  }).join("");
+}
+let _telaoFlip = false;
+function startTelao(){
+  document.getElementById("app").style.display = "none";
+  document.body.classList.add("telao");
+  const root = document.createElement("div");
+  root.id = "telao-root";
+  document.body.appendChild(root);
+  let lastRaw = "";
+  const draw = ()=>{
+    const cfg = projCfg();
+    document.body.classList.remove("tl-light","tl-dark");
+    document.body.classList.add(cfg.theme==="escuro" ? "tl-dark" : "tl-light");
+    const n = cfg.ids.length;
+    const cls = n<=1?"n1":n===2?"n2":n<=4?"n4":"n6";
+    const mode = cfg.content==="cycle" ? (_telaoFlip?"stand":"pair")
+               : cfg.content==="stand" ? "stand" : "pair";
+    root.innerHTML = `<div class="telao-grid ${cls}">
+        ${n?telaoPanels(cfg.ids, mode):'<div class="tpanel"><h2>Telão</h2><div class="tsc" style="padding:16px;color:#9FB8A4">Nenhuma categoria selecionada. Configure na janela principal, em “Telão”.</div></div>'}
+      </div>
+      <div class="telao-foot">
+        <span>♟ Torneio Suíço — resultados ao vivo</span>
+        <span>${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+          · F11 para tela cheia</span>
+      </div>`;
+  };
+  const reload = ()=>{
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw && raw !== lastRaw){ lastRaw = raw; db = JSON.parse(raw); draw(); }
+    } catch(e){}
+  };
+  window.addEventListener("storage", reload);
+  setInterval(reload, 1500);                 // garantia extra de tempo real
+  setInterval(()=>{                          // alternância automática
+    if (projCfg().content==="cycle"){ _telaoFlip = !_telaoFlip; draw(); }
+  }, 12000);
+  reload(); draw();
+}
+</script>
+
+<script>
+/* ============ utilidades: download, CSV, slug, backup automático ============ */
+function slug(s){
+  return (s||"torneio").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"") || "torneio";
+}
+function downloadText(name, text, mime){
+  window._lastDownload = { name, text };
+  try {
+    const blob = new Blob([text], { type: mime || "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 800);
+  } catch(e){}
+}
+function csvEsc(v){
+  v = String(v==null ? "" : v);
+  return /[;"\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v;
+}
+function csvNum(v){ return String(v).replace(".", ","); }
+
+function exportStandingsCSV(){
+  const t = T(), rows = computeStandings(t);
+  const ordem = (t.tiebreaks||DEFAULT_TB).filter(c=>TIEBREAKS[c]);
+  const data = [["Pos","Jogador","Escola/Clube","Rating","Pts"]
+    .concat(ordem.map(c=>TIEBREAKS[c].abbr))];
+  for (const r of rows)
+    data.push([r.pos, r.player.name, r.player.club||"", r.player.rating||"",
+      csvNum(r.pts)].concat(ordem.map(c=>csvNum(r[c]))));
+  downloadText(slug(t.name)+"_classificacao.csv",
+    "\uFEFF" + data.map(l=>l.map(csvEsc).join(";")).join("\r\n"), "text/csv");
+  toast("CSV da classificação baixado — abre direto no Excel.");
+}
+function exportSchoolsCSV(){
+  const cfg = schoolCfg();
+  const {arr, ts} = schoolTable(cfg.ids, cfg.topN);
+  const data = [["Pos","Escola","Alunos","Contados"]
+    .concat(ts.length>1 ? ts.map(t=>t.name) : []).concat(["Total"])];
+  arr.forEach((s,i)=>data.push([i+1, s.name, s.alunos, s.contados]
+    .concat(ts.length>1 ? ts.map(t=>s.perT[t.id]!=null?csvNum(s.perT[t.id]):"") : [])
+    .concat([csvNum(s.total)])));
+  downloadText("pontuacao_por_escola.csv",
+    "\uFEFF" + data.map(l=>l.map(csvEsc).join(";")).join("\r\n"), "text/csv");
+  toast("CSV das escolas baixado — abre direto no Excel.");
+}
+
+function maybeAutoBackup(){
+  const t = T();
+  if (!t || t.autoBackup===false) return;
+  const ri = t.rounds.length - 1;
+  if (ri < 0 || !roundComplete(t, ri)) return;
+  if (t.lastBackup === ri) return;
+  t.lastBackup = ri;
+  saveDb();
+  downloadText(slug(t.name)+"_backup_rodada_"+(ri+1)+".json",
+    JSON.stringify(t,null,1), "application/json");
+  toast("💾 Backup automático da rodada "+(ri+1)+" baixado.");
+}
+
+/* ============ check-in da rodada 1 ============ */
+function checkinModal(){
+  const t = T();
+  const list = activePlayers(t).slice()
+    .sort((a,b)=>norm(a.name).localeCompare(norm(b.name)));
+  if (!list.length){ toast("Cadastre jogadores primeiro."); return; }
+  openModal(`
+    <div class="modal-head"><h3>Check-in — quem está presente?</h3>
+      <button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">
+      <p class="hint" style="margin-bottom:10px">Desmarque quem <b>não compareceu</b>: eles ficam
+      “fora” e não entram no emparceiramento. Se chegarem atrasados, é só reativar pela ficha —
+      entram na rodada seguinte.</p>
+      <div style="max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:6px">
+        ${list.map(p=>`<label style="display:flex;gap:9px;align-items:center;background:var(--card);
+          border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-weight:600;cursor:pointer">
+          <input type="checkbox" class="ci" data-id="${p.id}" checked
+            style="width:16px;height:16px;accent-color:var(--green)">
+          ${esc(p.name)}<span class="hint" style="margin-left:auto">${esc(p.club||"")}</span></label>`).join("")}
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="checkinApply()">Confirmar presença</button>
+    </div>`);
+}
+function checkinApply(){
+  const t = T();
+  let fora = 0;
+  document.querySelectorAll(".ci").forEach(ch=>{
+    const p = playerById(t, parseInt(ch.dataset.id));
+    if (p && !ch.checked){ p.active = false; fora++; }
+  });
+  t.checkinDone = true;
+  closeModal(); mut();
+  toast(fora ? fora+" ausente(s) marcado(s) como fora — "+activePlayers(t).length+" confirmados."
+             : "Todos presentes! "+activePlayers(t).length+" confirmados.");
+}
+
+/* ============ ausências programadas (bye ½ / 0) ============ */
+function absSection(t, p){
+  const next = t.rounds.length + 1;
+  if (next > t.numRounds && !(p.absences||[]).length) return "";
+  const opts = [];
+  for (let r=next; r<=t.numRounds; r++) opts.push(`<option value="${r}">Rodada ${r}</option>`);
+  const lista = (p.absences||[]).map(a=>
+    `<span class="pill ${a.r<next?"gray":"amber"}">R${a.r} · ${a.type==="half"?"bye ½":"0 pt"}${
+      a.r>=next?` <a href="#" onclick="absDel(${p.id},${a.r});return false"
+      style="color:inherit;text-decoration:none;font-weight:900"> ×</a>`:""}</span>`).join(" ");
+  return `<div style="margin-top:14px">
+    <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;
+      letter-spacing:.3px">Ausências programadas</label>
+    <div style="margin-top:6px">${lista || '<span class="hint">nenhuma</span>'}</div>
+    ${opts.length?`<div class="row" style="margin-top:8px">
+      <div class="field" style="max-width:130px"><label>Rodada</label>
+        <select id="ab-r">${opts.join("")}</select></div>
+      <div class="field" style="max-width:210px"><label>Tratamento</label>
+        <select id="ab-type">
+          <option value="half">Bye de ½ ponto (avisou antes)</option>
+          <option value="zero">Ausente (0 ponto)</option>
+        </select></div>
+      <button class="btn sm" onclick="absAdd(${p.id})">Adicionar</button>
+    </div>`:""}
+  </div>`;
+}
+function absAdd(pid){
+  const t = T(), p = playerById(t, pid);
+  const r = parseInt(document.getElementById("ab-r").value);
+  const type = document.getElementById("ab-type").value;
+  if (!r) return;
+  p.absences = (p.absences||[]).filter(a=>a.r!==r).concat([{r, type}]).sort((a,b)=>a.r-b.r);
+  saveDb();
+  playerCard(pid);
+  toast("Ausência registrada: rodada "+r+" ("+(type==="half"?"bye ½":"0 ponto")+").");
+}
+function absDel(pid, r){
+  const p = playerById(T(), pid);
+  p.absences = (p.absences||[]).filter(a=>a.r!==r);
+  saveDb();
+  playerCard(pid);
+}
+
+/* ============ validação de categoria ============ */
+function catWarn(t, p){
+  const c = t.cat || {};
+  const w = [];
+  if (c.sexo && p.sexo && p.sexo!==c.sexo)
+    w.push("sexo difere da categoria ("+(c.sexo==="F"?"feminina":"masculina")+")");
+  if (p.nasc){
+    if (c.anoMin && p.nasc < c.anoMin) w.push("nascido antes de "+c.anoMin);
+    if (c.anoMax && p.nasc > c.anoMax) w.push("nascido depois de "+c.anoMax);
+  }
+  return w.join("; ");
+}
+
+/* ============ duplicar torneio ============ */
+function dupT(id){
+  const o = db.tournaments.find(x=>x.id===id);
+  openModal(`
+    <div class="modal-head"><h3>Duplicar torneio</h3>
+      <button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">
+      <p class="hint" style="margin-bottom:10px">Cria uma nova edição herdando rodadas configuradas,
+      desempates, categoria e escolas — sem nenhum resultado.</p>
+      <div class="field"><label>Nome da nova edição</label>
+        <input id="dp-name" value="${esc(o.name)}"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;
+        font-weight:600;cursor:pointer">
+        <input type="checkbox" id="dp-pl" checked style="width:16px;height:16px;accent-color:var(--green)">
+        Copiar também os jogadores (sem resultados)
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="dupGo('${id}')">Duplicar</button>
+    </div>`);
+}
+function dupGo(id){
+  const o = db.tournaments.find(x=>x.id===id);
+  const nt = newTournament({
+    name: document.getElementById("dp-name").value.trim() || (o.name+" (cópia)"),
+    city: o.city, numRounds: o.numRounds,
+    tiebreaks: (o.tiebreaks||DEFAULT_TB).slice(),
+  });
+  nt.cat = o.cat ? Object.assign({}, o.cat) : null;
+  nt.autoBackup = o.autoBackup;
+  if (document.getElementById("dp-pl").checked)
+    for (const p of o.players)
+      nt.players.push({id:nt.nextId++, name:p.name, rating:p.rating||0, club:p.club||"",
+        nasc:p.nasc||null, sexo:p.sexo||"", active:true});
+  db.tournaments.push(nt);
+  db.activeId = nt.id;
+  closeModal(); view = "players"; mut();
+  toast("Torneio duplicado — pronto para a nova edição.");
+}
+</script>
+
+<script>
+/* ---------------------------- CLASSIFICAÇÃO ---------------------------- */
+function vStandings(){
+  const t = T();
+  const rows = computeStandings(t);
+  const ordem = (t.tiebreaks||DEFAULT_TB).filter(c=>TIEBREAKS[c]);
+  const games = t.rounds.flat().filter(g=>g.black!=null && RESULT_POINTS[g.result]);
+  const wWins = games.filter(g=>g.result==="1-0"||g.result==="+/-").length;
+  const draws = games.filter(g=>g.result==="=").length;
+  const medal = i => i===1?'<span class="pill gold">🥇 1º</span>'
+    : i===2?'<span class="pill silver">🥈 2º</span>'
+    : i===3?'<span class="pill bronze">🥉 3º</span>' : i+"º";
+  const body = rows.map(r=>{
+    const p = r.player;
+    return `<tr class="clickable" onclick="playerCard(${p.id})">
+      <td class="ctr">${medal(r.pos)}</td>
+      <td><b>${esc(p.name)}</b>${p.active===false?' <span class="pill gray">fora</span>':""}
+        ${p.club?`<div class="hint">${esc(p.club)}</div>`:""}</td>
+      <td class="ctr">${p.rating||"–"}</td>
+      <td class="ctr"><b>${fmtPts(r.pts)}</b></td>
+      ${ordem.map(c=>`<td class="ctr">${fmtTb(r[c])}</td>`).join("")}
+    </tr>`;
+  }).join("");
+  return `
+  <div class="topbar">
+    <div><h1>Classificação</h1>
+      <div class="sub">${esc(t.name)} — após ${t.rounds.length} de ${t.numRounds} rodadas</div></div>
+    <div class="top-actions">
+      <button class="btn" onclick="tbEditExisting()">Critérios de desempate…</button>
+      <button class="btn" onclick="exportStandingsCSV()">⬇ CSV (Excel)</button>
+      <button class="btn" onclick="printStandings()">🖨 Imprimir / PDF</button>
+      <button class="btn primary" onclick="printReport()">🖨 Relatório final</button>
+    </div>
+  </div>
+  <div class="stat-grid" style="margin-bottom:16px">
+    <div class="stat"><div class="v">${activePlayers(t).length}</div><div class="l">jogadores ativos</div></div>
+    <div class="stat"><div class="v">${games.length}</div><div class="l">partidas disputadas</div></div>
+    <div class="stat"><div class="v">${games.length?Math.round(100*wWins/games.length):0}%</div>
+      <div class="l">vitórias das brancas</div></div>
+    <div class="stat"><div class="v">${games.length?Math.round(100*draws/games.length):0}%</div>
+      <div class="l">empates</div></div>
+  </div>
+  <div class="card">
+    ${t.players.length?`<table class="tbl">
+      <tr><th class="ctr">Pos</th><th>Jogador</th><th class="ctr">Rating</th><th class="ctr">Pts</th>
+      ${ordem.map(c=>`<th class="ctr" title="${TIEBREAKS[c].name}">${TIEBREAKS[c].abbr}</th>`).join("")}</tr>
+      ${body}</table>
+      <div class="hint" style="margin-top:10px">Desempates:
+        ${ordem.map((c,i)=>(i+1)+"º "+TIEBREAKS[c].name).join(" · ")}</div>`
+    :'<div class="empty-state"><p>Cadastre jogadores para ver a classificação.</p></div>'}
+  </div>`;
+}
+
+/* --------------------------- TABELA CRUZADA --------------------------- */
+function vCross(){
+  const t = T();
+  const rows = computeStandings(t);
+  const sr = startRanks(t);
+  const nr = t.rounds.length;
+  const cell = (pid, ri)=>{
+    for (const g of t.rounds[ri]){
+      if (g.result==="BYE" && g.white===pid) return "<i>bye</i>";
+      if (g.result==="HBYE" && g.white===pid) return "<i>½bye</i>";
+      if (g.result==="ABS" && g.white===pid) return "<i>aus.</i>";
+      if (g.white===pid || g.black===pid){
+        const isW = g.white===pid;
+        const opp = isW?g.black:g.white;
+        if (opp==null) return "";
+        const c = isW?"b":"p";
+        if (!g.result) return sr[opp]+c+"·";
+        const rp = RESULT_POINTS[g.result];
+        const my = rp[isW?0:1];
+        const s = my===1?"1":my===0?"0":"½";
+        return sr[opp]+c+(FORFEITS.has(g.result)?(my===1?"+":"–"):s);
+      }
+    }
+    return "";
+  };
+  const body = rows.map(r=>`<tr>
+    <td class="ctr">${r.pos}</td>
+    <td><b>${esc(r.player.name)}</b></td>
+    <td class="ctr">${sr[r.id]}</td>
+    ${Array.from({length:nr},(_,ri)=>`<td class="cell">${cell(r.id,ri)}</td>`).join("")}
+    <td class="ctr"><b>${fmtPts(r.pts)}</b></td>
+  </tr>`).join("");
+  return `
+  <div class="topbar">
+    <div><h1>Tabela cruzada</h1><div class="sub">${esc(t.name)}</div></div>
+    <div class="top-actions"><button class="btn" onclick="printCross()">🖨 Imprimir / PDF</button></div>
+  </div>
+  <div class="card cross-wrap">
+    ${nr?`<table class="tbl cross">
+      <tr><th class="ctr">Pos</th><th>Jogador</th><th class="ctr">Nº</th>
+      ${Array.from({length:nr},(_,i)=>`<th class="ctr">R${i+1}</th>`).join("")}
+      <th class="ctr">Pts</th></tr>${body}</table>
+      <div class="hint" style="margin-top:10px">Leitura: <b>7b1</b> = venceu (1) de brancas (b) contra o
+      jogador de número inicial 7 · <b>p</b> = pretas · <b>½</b> empate · <b>+/–</b> W.O.</div>`
+    :'<div class="empty-state"><p>A tabela cruzada aparece depois da primeira rodada.</p></div>'}
+  </div>`;
+}
+
+/* ------------------------------- AJUDA ------------------------------- */
+function vHelp(){
+  return `
+  <div class="topbar"><div><h1>Ajuda</h1>
+    <div class="sub">Guia rápido do Torneio Suíço</div></div></div>
+  <div class="card help-block">
+    <h4>Passo a passo</h4>
+    <p><b>1.</b> Em <b>Início</b>, crie um torneio — escolha nome, número de rodadas e os
+    critérios de desempate (você também pode mudá-los depois na aba Classificação).</p>
+    <p><b>2.</b> Em <b>Jogadores</b>, cadastre os participantes. Use “Colar lista…” para importar
+    dezenas de uma vez, inclusive copiando direto do Excel.</p>
+    <p><b>3.</b> Em <b>Rodadas</b>, gere o emparceiramento com um clique. Imprima a folha da rodada
+    (a coluna de resultado sai em branco para anotar nas mesas), lance os resultados e gere a próxima.</p>
+    <p><b>4.</b> Em <b>Classificação</b>, acompanhe a tabela com os desempates e, no final,
+    imprima o <b>Relatório final</b> com pódio e campos de assinatura.</p>
+    <h4>Emparceiramento</h4>
+    <p>O sistema segue os princípios do sistema suíço holandês da FIDE: grupos de pontuação,
+    metade superior contra metade inferior, nenhum confronto repetido, equilíbrio de cores
+    (regra absoluta: ninguém fica com diferença maior que 2 nem joga 3 vezes seguidas com a mesma
+    cor, salvo impossibilidade), flutuação entre grupos e bye de 1 ponto sem repetição.
+    Para eventos oficiais com rating FIDE, a federação exige software homologado por ela
+    (ex.: Swiss Manager) — para torneios de clube, escolares e abertos, este sistema é completo.</p>
+    <h4>Desempates disponíveis</h4>
+    <ul>${Object.values(TIEBREAKS).map(tb=>`<li><b>${tb.name}</b> — ${tb.desc}</li>`).join("")}</ul>
+    <h4>Salvar como PDF</h4>
+    <p>Todos os botões 🖨 abrem a tela de impressão do navegador. Para gerar um PDF, escolha
+    <b>“Salvar como PDF”</b> como impressora — funciona em qualquer computador, sem internet.</p>
+    <h4>Seus dados</h4>
+    <p>Tudo fica salvo automaticamente <b>neste navegador, neste computador</b>. Para backup ou para
+    levar o torneio a outra máquina, use <b>Exportar</b> (gera um arquivo .json) e <b>Importar</b>.
+    Recomendação de árbitro: exporte um backup ao final de cada rodada.</p>
+    <h4>Atalhos</h4>
+    <p>Com uma mesa selecionada: <kbd>1</kbd> vitória das brancas · <kbd>5</kbd> empate ·
+    <kbd>0</kbd> vitória das pretas · <kbd>Delete</kbd> limpar.</p>
+    <h4>Check-in e ausências</h4>
+    <p>Antes da rodada 1, use <b>Check-in dos presentes</b> na aba Rodadas: desmarque quem não
+    veio e só os presentes são emparceirados (retardatários podem ser reativados pela ficha).
+    Para ausências no meio do torneio, abra a ficha do jogador e registre uma
+    <b>ausência programada</b>: bye de ½ ponto (quando avisou) ou 0 ponto — o jogador não é
+    emparceirado naquela rodada e volta normalmente na seguinte.</p>
+    <h4>Categoria e conferência de inscritos</h4>
+    <p>Defina sexo e faixa de ano de nascimento da categoria (opcional, no assistente ou em
+    “Editar dados”). Preenchendo nascimento e sexo dos jogadores, o sistema marca com ⚠ quem
+    estiver fora da categoria — só aviso, sem bloquear.</p>
+    <h4>CSV, backup automático e nova edição</h4>
+    <p>Classificação e pontuação por escola exportam <b>CSV</b> que abre direto no Excel (útil
+    para SME/CRE). Com o <b>backup automático</b> ligado (padrão), o arquivo .json do torneio é
+    baixado sozinho ao fechar cada rodada. E em Início, <b>Duplicar</b> cria a edição do ano
+    seguinte herdando configurações, categoria e jogadores.</p>
+    <h4>Telão (projeção ao vivo)</h4>
+    <p>Na aba <b>Telão</b>, marque as categorias (ex.: infantil e juvenil, masculino e feminino),
+    clique em “Abrir telão em nova janela”, arraste a janela para o projetor e aperte <kbd>F11</kbd>.
+    Cada resultado lançado na janela principal aparece no telão em 1–2 segundos, sem tocar nele.
+    O conteúdo pode mostrar o emparceiramento, a classificação ou alternar automaticamente. O telão tem tema <b>claro de alto contraste</b> (padrão, ideal para projetor em ambiente iluminado) e tema escuro; os pontos aparecem entre parênteses ao lado dos nomes. A interface principal também tem modo escuro, no botão da barra lateral.</p>
+    <h4>Pontuação por escola</h4>
+    <p>Preencha o campo “Escola / clube” dos jogadores e a aba <b>Escolas</b> soma os pontos por
+    escola — somando as categorias que você marcar e, se quiser, contando apenas os N melhores
+    alunos de cada escola por categoria (critério comum em jogos escolares para equilibrar
+    escolas grandes e pequenas). Tem impressão própria para a premiação coletiva.</p>
+    <h4>Correções do árbitro</h4>
+    <p>“Editar emparceiramento” permite trocar jogadores de mesa manualmente; “Apagar última rodada”
+    desfaz uma rodada inteira. Jogadores que abandonam podem ser retirados pela ficha
+    (o histórico é preservado) e reativados a qualquer momento.</p>
+  </div>`;
+}
+
+/* ----------------------------- IMPRESSÃO ----------------------------- */
+function pHead(t, sub){
+  return `<h1>${esc(t.name)}</h1><div class="psub">${esc(sub)}</div>
+  <div class="pinfo">${t.city?esc(t.city)+" — ":""}Sistema suíço · ${t.numRounds} rodadas
+   &nbsp;|&nbsp; ${new Date().toLocaleDateString("pt-BR")}</div>`;
+}
+function doPrint(html){
+  document.getElementById("print-area").innerHTML =
+    html + `<div class="pfoot">Gerado por Torneio Suíço — gerenciador offline de torneios de xadrez.</div>`;
+  window.print();
+}
+function printPairings(ri){
+  const t = T(), rnd = t.rounds[ri], sc = scoresBefore(t,ri);
+  let mesa = 0;
+  const rows = rnd.filter(g=>g.black!=null).map(g=>{
+    mesa++;
+    const w = playerById(t,g.white), b = playerById(t,g.black);
+    return `<tr><td class="ctr">${mesa}</td>
+      <td>${esc(w.name)} (${fmtPts(sc[g.white]||0)})</td>
+      <td class="ctr">${g.result?RESULT_LABEL[g.result]:"________________"}</td>
+      <td>${esc(b.name)} (${fmtPts(sc[g.black]||0)})</td></tr>`;
+  }).join("");
+  const byes = rnd.filter(g=>g.black==null).map(g=>{
+    const p = playerById(t,g.white);
+    const lbl = g.result==="BYE" ? "BYE — 1 ponto" : g.result==="HBYE" ? "BYE — ½ ponto" : "AUSENTE — 0";
+    return `<tr><td class="ctr">–</td><td>${esc(p.name)} (${fmtPts(sc[g.white]||0)})</td>
+      <td class="ctr"><b>${lbl}</b></td><td></td></tr>`;
+  }).join("");
+  doPrint(pHead(t, `Emparceiramento — Rodada ${ri+1}`) +
+    `<table><tr><th style="width:44px" class="ctr">Mesa</th><th>Brancas</th>
+     <th class="ctr" style="width:150px">Resultado</th><th>Pretas</th></tr>${rows}${byes}</table>`);
+}
+function standingsTable(t, top){
+  const rows = computeStandings(t);
+  const ordem = (t.tiebreaks||DEFAULT_TB).filter(c=>TIEBREAKS[c]).slice(0,5);
+  return `<table><tr><th class="ctr" style="width:36px">Pos</th><th>Jogador</th>
+    <th>Clube</th><th class="num">Rating</th><th class="num">Pts</th>
+    ${ordem.map(c=>`<th class="num">${TIEBREAKS[c].abbr}</th>`).join("")}</tr>
+    ${rows.slice(0, top||rows.length).map(r=>`<tr>
+      <td class="ctr">${r.pos}</td>
+      <td>${esc(r.player.name)}${r.player.active===false?" (desistiu)":""}</td>
+      <td>${esc(r.player.club||"")}</td>
+      <td class="num">${r.player.rating||"–"}</td>
+      <td class="num"><b>${fmtPts(r.pts)}</b></td>
+      ${ordem.map(c=>`<td class="num">${fmtTb(r[c])}</td>`).join("")}
+    </tr>`).join("")}</table>
+    <div class="pfoot">Desempates: ${ordem.map(c=>TIEBREAKS[c].name).join(" › ")}</div>`;
+}
+function printStandings(){
+  const t = T();
+  doPrint(pHead(t, `Classificação após a rodada ${t.rounds.length}`) + standingsTable(t));
+}
+function printReport(){
+  const t = T();
+  const rows = computeStandings(t);
+  const podio = rows.slice(0,3).map((r,i)=>
+    `<b>${["🥇 Campeão","🥈 Vice-campeão","🥉 3º lugar"][i]}:</b> ${esc(r.player.name)}
+     — ${fmtPts(r.pts)} pontos`).join("<br>");
+  doPrint(pHead(t, "Relatório final") +
+    (rows.length?`<div style="text-align:center;font-size:14px;margin:10px 0 14px;
+      border:1.5px solid #000;padding:10px;border-radius:6px">${podio}</div>`:"") +
+    standingsTable(t) +
+    `<div class="sign"><div>Árbitro</div><div>Organização</div></div>`);
+}
+function printCross(){
+  const t = T(), rows = computeStandings(t), sr = startRanks(t), nr = t.rounds.length;
+  const cell = (pid,ri)=>{
+    for (const g of t.rounds[ri]){
+      if (g.result==="BYE" && g.white===pid) return "bye";
+      if (g.result==="HBYE" && g.white===pid) return "½bye";
+      if (g.result==="ABS" && g.white===pid) return "aus.";
+      if (g.white===pid || g.black===pid){
+        const isW = g.white===pid, opp = isW?g.black:g.white;
+        if (opp==null) return "";
+        if (!g.result) return sr[opp]+(isW?"b":"p")+"·";
+        const my = RESULT_POINTS[g.result][isW?0:1];
+        return sr[opp]+(isW?"b":"p")+(FORFEITS.has(g.result)?(my===1?"+":"–"):my===1?"1":my===0?"0":"½");
+      }
+    }
+    return "";
+  };
+  doPrint(pHead(t, "Tabela cruzada") +
+    `<table><tr><th class="ctr">Pos</th><th>Jogador</th><th class="ctr">Nº</th>
+    ${Array.from({length:nr},(_,i)=>`<th class="ctr">R${i+1}</th>`).join("")}
+    <th class="num">Pts</th></tr>
+    ${rows.map(r=>`<tr><td class="ctr">${r.pos}</td><td>${esc(r.player.name)}</td>
+      <td class="ctr">${sr[r.id]}</td>
+      ${Array.from({length:nr},(_,ri)=>`<td class="ctr">${cell(r.id,ri)}</td>`).join("")}
+      <td class="num"><b>${fmtPts(r.pts)}</b></td></tr>`).join("")}</table>`);
+}
+
+/* ------------------------------- modais ------------------------------- */
+function openModal(html){
+  document.getElementById("modal-root").innerHTML =
+    `<div class="overlay" onclick="if(event.target===this)closeModal()">
+       <div class="modal">${html}</div></div>`;
+}
+function closeModal(){ document.getElementById("modal-root").innerHTML = ""; }
+document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeModal(); });
+
+/* inicialização: janela normal ou modo telão (#telao) */
+if (location.hash.includes("telao")) startTelao();
+else { initSidebar(); render(); }
+</script>
+</body>
+</html>
